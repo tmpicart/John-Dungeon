@@ -2,13 +2,14 @@ extends EnemyHitbox
 class_name EnemyContactHitbox
 
 ## Always-on contact surface (green slime). Damage routing stays with
-## PlayerHurtbox; this script only owns cadence. Re-entry is level-
-## triggered: area_entered is edge-only and a shape toggled disabled and
-## back does not re-fire the player's monitor while the bodies stand
-## still, so cooldown expiry re-drives contact_hit while overlap
-## persists — a grind ticks on cadence, not once per approach.
+## PlayerHurtbox; this script only owns cadence: area_entered is edge-
+## only and the physics pair cache can read empty while overlap
+## persists (i-frame layer toggles), so cooldown expiry re-drives
+## contact_hit through a live space-state query — a grind ticks on
+## cadence, not once per approach.
 
 const RETRY_INTERVAL := 0.1
+const HURTBOX_MASK := 1 << 6 # PlayerHurtbox
 
 @export var rearm_cooldown := 0.9
 
@@ -34,17 +35,28 @@ func _on_area_entered(area: Area2D) -> void:
 
 
 func _tick_still_overlapping() -> void:
-	var hurtbox: PlayerHurtbox = null
-	for area in get_overlapping_areas():
-		if area is PlayerHurtbox:
-			hurtbox = area
-			break
+	var hurtbox := _hittable_hurtbox()
 	if hurtbox == null:
-		return
-	if (hurtbox.get_owner().combat as PlayerCombat).is_hit:
-		# I-frames ate the tick; retry shortly instead of stalling until
-		# the next approach.
+		# Nothing damageable right now — surface off, no overlap, or
+		# i-frames; retry shortly instead of stalling.
 		_rearm_clock = RETRY_INTERVAL
 		return
 	hurtbox.contact_hit(self)
 	_rearm_clock = rearm_cooldown
+
+
+func _hittable_hurtbox() -> PlayerHurtbox:
+	var shape_node := $CollisionShape2D as CollisionShape2D
+	if shape_node.disabled:
+		return null
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape_node.shape
+	query.transform = shape_node.global_transform
+	query.collision_mask = HURTBOX_MASK
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	for hit in get_world_2d().direct_space_state.intersect_shape(query):
+		var area := hit.collider as Area2D
+		if area is PlayerHurtbox and not (area.get_owner().combat as PlayerCombat).is_hit:
+			return area
+	return null
