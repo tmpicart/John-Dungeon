@@ -42,7 +42,6 @@ Implement the chosen plan on the user's go. Intent: functionality remains unchan
 | QA-7 | Boss — Sorceress states | pending |
 | QA-8 | Systems (dialogue, shop, interaction, loot, state_core, global) + UI | pending |
 | QA-9 | Pickups, interactables, NPCs, props | pending |
-| QA-10 | Contact-damage re-drive stall: `contact_hitbox.gd` empty-read at expiry (traced 2026-10-15 via slime_contact) | pending — re-arm-on-empty fix + probe rerun |
 | QA-T | Test-suite consolidation: all 16 test scripts (~4,700 lines) — keep/retire/dedupe | pending |
 | QA-X | Cross-cutting consolidation + conventions codified | pending |
 
@@ -99,7 +98,10 @@ Audit (24 files) + fixes landed; all 11 findings route (a), no behavior change. 
 - [M] enemy_pounce.gd:28 — the 3.0 s timer await was orphaned on every contact explosion (state node freed mid-await; X-7-class error). Fixed structurally: physics-tick countdown in the state.
 - [M] base_enemy.gd:370 + enemy_attack.gd:51 — a variant wired to EnemyAttack without an "Attack" animation hung its machine silently on the first swing (config-only E-1..E-8 exposure). Fixed: has_animation guard (push_error + false) in run_action_animation; the attack state hands back to chase on every non-routed false (from-state guard no-ops routed interrupts).
 - [M] slime_red.tscn:262 — explode_sfx shipped streamless: pounce-explosion deaths were silent. Fixed: explosion randomizer assigned, 6.0 dB (F-4 tunes if it feels off).
-- Standing note for QA-10: the hardened slime_contact check traced a real pre-existing stall — contact_hitbox.gd's expiry tick can read an empty overlap set (broadphase pair dropped during the player's i-frame body-layer toggles, player_combat.gd:103-117) and return without re-arming → silent until re-entry. Self-heals in live play (a moving player re-fires area_entered). Probe now polls the re-tick with a 2 s cap and traces the failing state (hp/is_hit/overlaps/rearm) instead of racing a fixed deadline one retry interval wide.
+## QA-10 — closed 2026-11-01
+Contact-damage re-drive stall: the expiry tick read the physics pair cache, which the player's i-frame body-layer toggles can leave empty while shapes still overlap — standing grinds stalled silent until re-entry. Fix: expiry re-drives contact_hit through a direct space-state shape query on the hitbox surface (get_aim_target pattern), one retry re-arm covering i-frames / animation-off surface / no-overlap; landed hits re-arm the full cooldown. Shape-agnostic — reads whatever geometry the scene carries. Gates: gdlint · slime_contact 5/5 (pre-tuning scene) · smoke 66 · boot; user playtest green.
+- Probe fixture: freezing the state machine left the last idle wander velocity on the body (BaseEnemy integrates move_and_slide itself) — the slime glided out of grind range on a random stroll, flipping runs. Fixture zeroes velocity + freezes body physics; the poll samples hp/is_hit/rearm/surface/live-query/positions.
+- Post-close: perspective dead zone traced — the art above the shadow sits outside feet-circle reach, and the green slime's contact hitbox was the game's only feet-bound damage surface (every other enemy is body-height already) → F-13.
 
 ## Cross-cutting findings (parked → resolved in QA-X)
 - X-1 [M] D-9a gap — enemy_idle.gd:31 reads the `"Player"` group (the plan names chase/pounce/retreat only); its cached ref also never re-resolves after a player free. Routes: (a) extend D-9a scope, migrate in batch (b) migrate now in QA-0. Decision: (a) — D-9a row updated in devPlan

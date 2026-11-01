@@ -6,12 +6,13 @@
 Development phase — charter: `projectbrief.md` §Current Phase; task order: `devPlan.md`.
 
 ## Just Landed
-- QA-2 enemy states closed (2026-10-15): audit + fixes — pounce tick countdown vs freed-instance resume, missing-anim guard + attack handover, red slime explosion sfx wired, chase enter guards, hurtbox damage contract; slime_contact probe hardened; contact-damage stall traced → QA-10
+- QA-10 closed (2026-11-01): contact grind re-drive — live space query + retry cadence in contact_hitbox; probe fixture drift pinned (frozen state machine ≠ frozen body); two engine facts → techContext; commits 07fc387/8924afc
+- Working tree holds in-editor green-slime tuning (body shrink + hitbox raised to torso) + necromancer removed from test_room — unstaged, F-13's starting point
 
 ## Next Up
-1. QA-2 close-out commits — message drafted, awaiting user approval; playtest first: red slime explosion sound + a pounce suicide (sound plays, no debugger spam); reload saved scenes before editor saves (slime_red.tscn changed)
-2. QA-10 micro-fix (recommended next): contact_hitbox re-arm on empty overlap read + probe rerun
-3. QA-3 projectiles & reflect — next audit segment
+1. F-13 contact damage perspective geometry — contact hitbox → body-height capsule per the house convention (2026-11-01 audit: every other damage surface already body-height; the slime was the only outlier); re-park the probe fixture; playtest
+2. QA-3 projectiles & reflect — next audit segment
+3. QA-2 playtest leftovers: red-slime explosion sfx + pounce suicide check; reload saved scenes before editor saves (slime_red.tscn changed; slime_green.tscn + test_room.tscn now changed too)
 
 ## Pointers
 - Conventions & architecture: `systemPatterns.md`
@@ -21,8 +22,8 @@ Development phase — charter: `projectbrief.md` §Current Phase; task order: `d
 - Work log & history: `progress.md` (pre-2026-09-30 lines in `archive/`)
 
 ## Notes
-- QA-1 + QA-2 closed 2026-10-15; F-2 stays parked until a dedicated archer look
-- F-overlap policy: QA segments stay no-behavior-change; feel work lives on the F- rows (F-4/F-5/F-6/F-7)
+- F-2 stays parked until a dedicated archer look; F-overlap policy: QA segments no-behavior-change, feel lives on the F- rows
 - Commit discipline: messages drafted only after task DONE confirmed; never push unless told
+
 
 

@@ -74,6 +74,8 @@ Unwalkable ≠ solid: carve nav without collision (water/pits) by adding the lay
 - `NavigationPolygon.agent_radius` erodes the baked surface — enemy discs run 5.88–7.14 px, inside `AGENT_RADIUS := 7.0` with 2 px slack in 16-px doorways.
 - Region-to-map registration lands on a later sync frame than the region node's creation — queries before it see an empty map; probes poll `map_get_closest_point` (≤ 2 px at a known on-mesh point, frame-capped) instead of fixed frame waits.
 - `NavigationAgent2D.radius` is avoidance-only and does not affect pathfinding.
+- `Area2D.get_overlapping_areas()` pair cache can sit empty while shapes still overlap after runtime collision-layer toggles on the player body (i-frames) — stationary overlap re-creates no pair; level-triggered re-drive must read live geometry via `intersect_shape` (contact_hitbox pattern).
+- Freezing a state machine (`set_physics_process(false)`) does not stop body motion — `BaseEnemy._physics_process` integrates `velocity` itself; probes pinning an enemy must zero velocity and freeze body physics too.
 
 ## Tests
 - `tests/interaction_smoke.tscn` — headless regression suite (66 assertions; exit 0 = pass): interaction framework, dialogue stage flow, shipped-resource canary, prompt anchoring + tracking. Run: `Godot --headless --path . res://tests/interaction_smoke.tscn`
