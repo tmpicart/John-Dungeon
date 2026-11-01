@@ -48,3 +48,4 @@ Migration complete: frameworks R-01..R-33 landed; current lead and task order: `
 - 2026-10-15 | qa | QA-1 nav-foundation audit closed: nav_probe region→map sync flake fixed (mesh-readiness poll); baker doc drift + F-12 comment site resolved; no behavior change.
 - 2026-10-15 | qa | QA-2 enemy states closed: pounce countdown, missing-anim guard, explosion sfx, chase enter guards, hurtbox contract; stall parked → QA-10.
 - 2026-11-01 | qa | QA-10 contact re-drive closed: expiry tick reads live space geometry with retry cadence; slime probe pins body drift (fixture); perspective dead zone → F-13.
+- 2026-11-01 | abort | F-13 contact approach reverted — dead zone is player-side (lifted body circle, round hurtbox) + palette drift; root cause → F-14.
