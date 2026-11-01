@@ -43,8 +43,14 @@ func _run() -> void:
 	for i in FRAMES_TO_SETTLE:
 		await get_tree().physics_frame
 	_check(_player.combat.hp == 3, "player spawns at full health")
-	# Freeze the chase so the contact geometry, not pathing, owns the pose.
+	# Freeze the chase so the contact geometry, not pathing, owns the
+	# pose — the state machine AND the body's velocity integration: a
+	# frozen state machine leaves the last idle wander velocity on the
+	# body, and base_enemy's move_and_slide glides the slime out of
+	# grind range.
 	(_slime.get_node("State Control") as Node).set_physics_process(false)
+	_slime.velocity = Vector2.ZERO
+	_slime.set_physics_process(false)
 	_slime.global_position = _player.global_position \
 			+ Vector2(CONTACT_OFFSET_X, 0)
 	await _wait_seconds(0.3)
@@ -56,16 +62,17 @@ func _run() -> void:
 	# its expiry drifts a few ticks between runs — poll for the tick
 	# instead of racing a fixed deadline one retry interval wide.
 	var clock := 0.0
+	var next_sample := 0.0
 	while _player.combat.hp == 2 and clock < 2.0:
 		await get_tree().physics_frame
 		clock += get_physics_process_delta_time()
+		if clock >= next_sample:
+			next_sample += 0.25
+			_tee_trace(clock)
 	if _player.combat.hp != 1:
 		# Fail trace: distinguish "retry loop still fighting i-frames"
 		# from the permanent-silent stall (no overlap read at expiry).
-		var contact := _slime.get_node("Hitbox") as EnemyContactHitbox
-		_tee("  trace hp=%d is_hit=%s overlaps=%d rearm=%.3f" % [
-			_player.combat.hp, _player.combat.is_hit,
-			contact.get_overlapping_areas().size(), contact._rearm_clock])
+		_tee_trace(clock)
 	_check(_player.combat.hp == 1, "persistent grind re-ticks after the cooldown")
 	_slime.queue_free()
 	_player.queue_free()
@@ -77,6 +84,24 @@ func _wait_seconds(duration: float) -> void:
 	while clock < duration:
 		await get_tree().physics_frame
 		clock += get_physics_process_delta_time()
+
+
+func _tee_trace(clock: float) -> void:
+	var contact := _slime.get_node("Hitbox") as EnemyContactHitbox
+	var shape_node := contact.get_node("CollisionShape2D") as CollisionShape2D
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape_node.shape
+	query.transform = shape_node.global_transform
+	query.collision_mask = 0x3FF
+	query.collide_with_areas = true
+	query.collide_with_bodies = true
+	var hits := contact.get_world_2d().direct_space_state.intersect_shape(query)
+	_tee("  t=%.2f hp=%d is_hit=%s rearm=%.3f off=%s live=%s sweep=%d pairs=%d p=%s s=%s" % [
+		clock, _player.combat.hp, _player.combat.is_hit,
+		contact._rearm_clock, shape_node.disabled,
+		str(contact._hittable_hurtbox() != null), hits.size(),
+		contact.get_overlapping_areas().size(),
+		_player.global_position, _slime.global_position])
 
 
 func _check(condition: bool, label: String) -> void:
