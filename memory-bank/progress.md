@@ -49,3 +49,4 @@ Migration complete: frameworks R-01..R-33 landed; current lead and task order: `
 - 2026-10-15 | qa | QA-2 enemy states closed: pounce countdown, missing-anim guard, explosion sfx, chase enter guards, hurtbox contract; stall parked → QA-10.
 - 2026-11-01 | qa | QA-10 contact re-drive closed: expiry tick reads live space geometry with retry cadence; slime probe pins body drift (fixture); perspective dead zone → F-13.
 - 2026-11-01 | abort | F-13 contact approach reverted — dead zone is player-side (lifted body circle, round hurtbox) + palette drift; root cause → F-14.
+- 2026-12-06 | chore | AutoClaw QA bootstrap retired: make_cards.ps1, cards/, README.md deleted; gate usage folded into techContext; qa_gate.ps1 kept in place.

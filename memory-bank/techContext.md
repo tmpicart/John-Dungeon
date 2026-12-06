@@ -82,6 +82,9 @@ Unwalkable ≠ solid: carve nav without collision (water/pits) by adding the lay
 - Headless probes (manual diagnostics; the result txt files are the record, gitignored): nav_probe (bake invariants), level_nav_probe (room walk matrix + door-link archway sweeps), chase_probe (staging/chase/attack/walk-flip), retreat_probe (corner + standoff + panic reflex + pocket cadence + summon-cap clamp/bounce/slot-release), scene_probe (scene staging audit)
 - `tests/missile_probe.tscn` — hybrid missile routing suite (13 stages, 39 checks; exit 0 = pass): contact kill, cover rounding, drift repath, through-wall/buried/band spawn gating, width-aware exit gate, whiff-gate verdicts, reflect pairing (torso consume, shin graze, blocked back-hit, contact-flush parry)
 - gdlint baseline (repo-wide): all areas clean except `entities/player` (41 findings — opportunistic gate on rewrites) and `entities/projectiles` (3, `bomb.gd`)
+- QA gate `C:\Users\Silent\Documents\Code\John-Dungeon-qa\qa_gate.ps1` (external folder; every QA-audit FIX card's plan records its command; scheduled for removal when the QA program completes) — run from a project root or task worktree: `powershell -NoProfile -ExecutionPolicy Bypass -File <path> -Probes <list> [-BaseRef <ref>]`; gates in order: worktree self-heal → gdlint (no new findings vs `-BaseRef` per changed `.gd`; new files clean) → `--headless --check-only` per changed file → headless probe scenes by exit code
+- QA gate probe aliases: smoke, missile, nav, level_nav, scene, chase, retreat, room_spawn, slime, obstacle (`all` = every probe) · logs `%TEMP%\john-dungeon-qa-gate\<root>-<time>\` · exit 0 = green, 1 = gate failed, 2 = script could not run
+- QA gate worktree self-heal: copies missing gitignored `assets/` + `.godot/` overlay from the main checkout, never tracked files — fresh task worktrees cannot boot scenes without it (code-only repo)
 
 ## Repository
 - Remote: `https://github.com/tmpicart/John-Dungeon.git`, branch `master`
