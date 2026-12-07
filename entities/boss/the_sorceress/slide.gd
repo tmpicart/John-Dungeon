@@ -6,8 +6,8 @@ extends State
 @export var handoff_state: State
 ## Body-length attack surface, live only while gliding.
 @export var slide_hitbox: EnemyHitbox
-## Damped glide: velocity = captured direction * speed.
-@export var speed := 1.75
+## Damped glide: velocity = captured direction * approach_damping.
+@export var approach_damping := 1.75
 @export var duration := 1.5
 
 var boss: TheSorceress
@@ -35,4 +35,4 @@ func exit() -> void:
 	slide_hitbox.set_active(false)
 
 func physics_update(_delta: float) -> void:
-	boss.velocity = _direction * speed
+	boss.velocity = _direction * approach_damping

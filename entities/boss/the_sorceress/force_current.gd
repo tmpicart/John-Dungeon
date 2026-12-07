@@ -20,6 +20,7 @@ func _ready() -> void:
 func enter() -> void:
 	boss.velocity = Vector2.ZERO
 	_rounds_left = rounds
+	_rotation_offset = 0.0
 	if boss.phase2:
 		_rounds_left = phase2_rounds
 
