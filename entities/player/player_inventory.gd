@@ -4,11 +4,13 @@ class_name PlayerInventory
 ## Callers change counts only through these methods, so the matching
 ## `*_changed` signal fires and the HUD stays in sync.
 
-signal potions_changed
-signal bombs_changed
-signal coins_changed
-signal keys_changed
-signal boss_key_changed
+signal potions_changed(count: int)
+signal bombs_changed(count: int)
+signal coins_changed(count: int)
+signal keys_changed(count: int)
+signal boss_key_changed(held: bool)
+
+const POTION_HEAL := 3
 
 @export var coins: int = 0
 @export var bombs: int = 3
@@ -19,11 +21,12 @@ var has_boss_key := false
 
 @onready var bomb_scene = preload("res://entities/projectiles/bomb.tscn")
 @onready var combat = $"../PlayerCombat"
+@onready var player = get_parent()
 
 ## Drinks a potion when one is held and HP is below max.
 func use_potion():
 	if potions > 0 and combat.hp != combat.max_hp:
-		combat.heal(3)
+		combat.heal(POTION_HEAL)
 		potions -= 1
 		potions_changed.emit(potions)
 
@@ -32,7 +35,7 @@ func use_bomb():
 	if bombs > 0:
 		var bomb = bomb_scene.instantiate()
 		get_tree().current_scene.add_child(bomb)
-		bomb.global_position = get_parent().global_position
+		bomb.global_position = player.global_position
 		bombs -= 1
 		bombs_changed.emit(bombs)
 

@@ -9,8 +9,7 @@ var player: Node
 func _ready() -> void:
 	player = actor
 
-# Handle player input related to movement
-func handle_input(event: InputEvent):
+func handle_input(event: InputEvent) -> void:
 	# Dash input
 	if event.is_action_pressed("dash") and player.movement.can_dash:
 		transition_to(dash_state)
@@ -28,12 +27,9 @@ func handle_input(event: InputEvent):
 		player.inventory.use_potion()
 
 	if event.is_action_pressed("quit"):
-		get_tree().change_scene_to_file("res://ui/main_menu.tscn")
+		player.return_to_title()
 
-# Called every physics frame (movement is handled here)
 func physics_update(delta: float) -> void:
-	# Handle movement with PlayerMovement script
 	player.movement.move(delta)
 
-	# Update the animation state (idle or walking)
 	player.animation.update_animation(player.movement.velocity)

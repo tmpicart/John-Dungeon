@@ -87,6 +87,7 @@ func upgrade_weapon() -> void:
 
 func kill():
 	is_dead = true
+	weapon.disable_hitbox()
 	animation.play_death()
 	player.on_player_death()
 

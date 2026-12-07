@@ -47,11 +47,11 @@ func frame_freeze(multiplier: int = 1) -> void:
 	next_shake_time = 0.0  # Start shake immediately
 
 	_freeze_flow_id += 1
-	_start_shake_coroutine(shake_duration, _freeze_flow_id)
-
-func _start_shake_coroutine(duration: float, flow_id: int) -> void:
 	# ignore_time_scale: the unfreeze runs in real seconds even while frozen
-	await get_tree().create_timer(duration, true, false, true).timeout
+	get_tree().create_timer(shake_duration, true, false, true).timeout.connect(
+		_end_freeze.bind(_freeze_flow_id))
+
+func _end_freeze(flow_id: int) -> void:
 	if flow_id != _freeze_flow_id:
 		return
 	shaking = false

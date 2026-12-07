@@ -1,12 +1,11 @@
 extends Node
 
-# Post-R-20 constants: single state tick per physics frame; rates scale with
-# the doubled velocity range so input responsiveness matches the old feel.
+# Rates scale with the velocity range so input responsiveness stays constant.
 @export var acceleration: int = 1000
 @export var max_speed: int = 100
 @export var dash_speed: int = 200
 
-var friction: float = max_speed * 8
+var friction: float = 0.0
 var decay_factor: float = 800
 var velocity: Vector2 = Vector2.ZERO
 var mov_direction: Vector2 = Vector2.ZERO
@@ -17,15 +16,20 @@ var can_dash: bool = true
 var disabled: bool = false
 
 @onready var dash_cooldown_timer = $"Dash Cooldown"
-@onready var parent: CharacterBody2D = get_parent()
+@onready var player: CharacterBody2D = get_parent()
+@onready var animation = $"../PlayerAnimation"
 @onready var dash_sfx = $"../dash_sfx"
+
+func _ready() -> void:
+	# Exported overrides apply after member initializers.
+	friction = max_speed * 8
 
 func set_disabled(value: bool):
 	disabled = value
 
 func move(delta):
 	if disabled:
-		parent.velocity = Vector2.ZERO
+		player.velocity = Vector2.ZERO
 		return
 
 	mov_direction = Vector2(
@@ -42,8 +46,8 @@ func move(delta):
 			else:
 				velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
 
-	parent.velocity = velocity
-	parent.move_and_slide()
+	player.velocity = velocity
+	player.move_and_slide()
 
 func dash():
 	if can_dash and mov_direction != Vector2.ZERO:
@@ -52,11 +56,11 @@ func dash():
 		dash_direction = mov_direction
 
 		velocity = dash_direction * dash_speed
-		parent.velocity = velocity
-		parent.move_and_slide()
+		player.velocity = velocity
+		player.move_and_slide()
 
 		dash_sfx.play()
-		await $"../PlayerAnimation".play_dash_animation(dash_direction)
+		await animation.play_dash_animation(dash_direction)
 
 		is_dashing = false
 		dash_cooldown_timer.start()

@@ -1,18 +1,18 @@
 extends Node2D
 
+const DIRECTION_NAMES := ["Right", "Left", "Down", "Up"]
+
+var is_attacking := false
+var is_blocking := false
+
 @onready var anim = $AnimationPlayer
-@onready var onHitPlayer = $"../PlayerCombat/OnHitPlayer"
+@onready var on_hit_player = $"../PlayerCombat/OnHitPlayer"
 @onready var shield = $"../PlayerCombat/Shield"
 @onready var weapon = $"../PlayerCombat/Weapon"
 @onready var player = get_parent()
 
-var is_dashing := false
-var is_attacking := false
-var is_blocking := false
-var Direction = Global.Direction
-
 func update_animation(velocity: Vector2):
-	if is_dashing or is_attacking or is_blocking:
+	if player.movement.is_dashing or is_attacking or is_blocking:
 		return
 
 	var dir = get_mouse_facing_enum()
@@ -47,41 +47,33 @@ func play_block():
 	is_blocking = false
 
 func play_dash_animation(direction: Vector2) -> void:
-	is_dashing = true
 	var anim_name = "%s_Dash" % get_direction_string_from_vector(direction)
 	anim.play(anim_name)
 	await wait_for_animation(anim_name)
-	is_dashing = false
 
 func play_hit():
-	onHitPlayer.play("OnHit")
-	await wait_for_animation("OnHit", onHitPlayer)
+	on_hit_player.play("OnHit")
+	await wait_for_animation("OnHit", on_hit_player)
 
 func play_death():
 	weapon.hide()
 	shield.hide()
-	
+
 	anim.play("Death_Roll")
 	await wait_for_animation("Death_Roll")
-	
+
+	# Death loops on its last frame.
 	anim.play("Death")
-	await wait_for_animation("Death")
 
 func update_equipment_layers(dir: int):
-	var weapon_foreground: bool
-
-	if dir == Direction.DOWN or dir == Direction.LEFT:
-		weapon_foreground = true
-	else:
-		weapon_foreground = false
+	var weapon_foreground := dir == Global.Direction.DOWN or dir == Global.Direction.LEFT
 
 	weapon.set_foreground(weapon_foreground)
 	shield.set_direction(dir, weapon_foreground)
 
 func get_direction_string(dir: int) -> String:
-	var directions = ["Right", "Left", "Down", "Up"]
-	if dir >= 0 and dir < directions.size():
-		return directions[dir]
+	if dir >= 0 and dir < DIRECTION_NAMES.size():
+		return DIRECTION_NAMES[dir]
 	return "Right"  # Default fallback
 
 
@@ -90,20 +82,18 @@ func get_mouse_facing_enum() -> int:
 	var angle = delta.angle()
 
 	if angle >= -PI/4 and angle < PI/4:
-		return Direction.RIGHT
-	elif angle >= PI/4 and angle < 3 * PI/4:
-		return Direction.DOWN
-	elif angle >= -3 * PI/4 and angle < -PI/4:
-		return Direction.UP
-	else:
-		return Direction.LEFT
+		return Global.Direction.RIGHT
+	if angle >= PI/4 and angle < 3 * PI/4:
+		return Global.Direction.DOWN
+	if angle >= -3 * PI/4 and angle < -PI/4:
+		return Global.Direction.UP
+	return Global.Direction.LEFT
 
 
 func get_direction_string_from_vector(vec: Vector2) -> String:
 	if abs(vec.x) > abs(vec.y):
 		return "Right" if vec.x > 0 else "Left"
-	else:
-		return "Down" if vec.y > 0 else "Up"
+	return "Down" if vec.y > 0 else "Up"
 
 func wait_for_animation(anim_name: String, anim_player: AnimationPlayer = anim) -> void:
 	if not anim_player.has_animation(anim_name) or anim_player.current_animation != anim_name:

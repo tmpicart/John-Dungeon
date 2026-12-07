@@ -13,5 +13,4 @@ func enter() -> void:
 	transition_to(next_state)
 
 func physics_update(delta: float) -> void:
-	# Handle movement with PlayerMovement script
 	player.movement.move(delta)

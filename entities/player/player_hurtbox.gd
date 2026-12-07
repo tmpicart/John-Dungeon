@@ -1,4 +1,3 @@
-
 extends Area2D
 class_name PlayerHurtbox
 
@@ -13,7 +12,7 @@ func _on_area_entered(area: Area2D) -> void:
 ## EnemyContactHitbox re-drives while its overlap persists; owns the
 ## parry cone and the damage fallback.
 func contact_hit(hitbox: Area2D) -> void:
-	var player = self.get_owner()
+	var player = get_owner()
 
 	var shield_dir = player.combat.aim_direction()
 	var hit_direction = (hitbox.global_position - player.global_position).normalized()

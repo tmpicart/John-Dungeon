@@ -20,7 +20,7 @@
 [ext_resource type="Script" uid="uid://3gg6yug5rv0q" path="res://entities/player/player_combat.gd" id="13_60mpi"]
 [ext_resource type="Script" uid="uid://qbrd2jx5rhwl" path="res://entities/player/player_animation.gd" id="14_7ujsu"]
 [ext_resource type="Script" uid="uid://dy831e1gd1wpo" path="res://entities/player/camera_2d.gd" id="15_8qfbe"]
-[ext_resource type="Script" path="res://entities/player/player_progress.gd" id="16_prog"]
+[ext_resource type="Script" uid="uid://ctp8d7721x6ay" path="res://entities/player/player_progress.gd" id="16_prog"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_dqhrg"]
 shader = ExtResource("2_mrv5d")
@@ -86,23 +86,6 @@ tracks/2/keys = {
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 0,
 "values": [1.0, 0.5, 0.0]
-}
-
-[sub_resource type="Animation" id="Animation_4fjer"]
-resource_name = "Down"
-length = 0.1
-loop_mode = 1
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath("CharSprite:frame")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
 }
 
 [sub_resource type="Animation" id="Animation_xutsd"]
@@ -644,7 +627,6 @@ tracks/0/keys = {
 _data = {
 &"Death": SubResource("Animation_mhlbg"),
 &"Death_Roll": SubResource("Animation_vkye4"),
-&"Down": SubResource("Animation_4fjer"),
 &"Down_Attack": SubResource("Animation_xutsd"),
 &"Down_Block": SubResource("Animation_abdyn"),
 &"Down_Dash": SubResource("Animation_uhcgd"),
@@ -697,7 +679,7 @@ z_index = 3
 y_sort_enabled = true
 position = Vector2(-1.90735e-06, -9.53674e-07)
 scale = Vector2(0.3, 0.3)
-collision_mask = 31
+collision_mask = 7
 script = ExtResource("1_pcl0v")
 
 [node name="CharSprite" type="Sprite2D" parent="." unique_id=1872920810]

@@ -4,19 +4,18 @@ extends CharacterBody2D
 ## is open (see set_input_locked).
 var input_locked := false
 
-# --- State Machine Controller ---
-@onready var state_machine = $"State Control"
+@onready var state_machine: StateControl = $"State Control"
 @onready var dead_state: State = $"State Control/DeadState"
 
-# --- Modular Subsystems ---
 @onready var movement = $PlayerMovement
 @onready var combat = $PlayerCombat
 @onready var inventory = $PlayerInventory
 @onready var animation = $PlayerAnimation
 @onready var progress = $PlayerProgress
 
-# --- Optional HUD or Death Indicator ---
-@onready var death_label = $Label
+## World-space death prompt — z 50 keeps it above the Overhead tier,
+## outside the CanvasLayer HUD.
+@onready var death_label: Label = $Label
 
 func _input(event):
 	if input_locked:
@@ -30,6 +29,11 @@ func _input(event):
 func set_input_locked(value: bool) -> void:
 	input_locked = value
 	combat.set_disabled(value)
+
+
+## Leaves the run for the title screen (`quit` outside modals).
+func return_to_title() -> void:
+	get_tree().change_scene_to_file("res://ui/main_menu.tscn")
 
 
 func on_player_death():
