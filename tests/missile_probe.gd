@@ -13,15 +13,16 @@ extends Node
 ## open slot under spanning wall art are skipped by the clearance margin),
 ## the muzzle band (a stance with any buried or unreachable muzzle closes
 ## the chase handover before the attack flow starts; a clear stance opens
-## it), the
-## width-aware routing exit (a tangent-clear center ray with a clipping wide
-## lane holds the route), the whiff gate at a muzzle-clear park (settled
-## volleys that never reached the player close the chase handover until
-## arrival satisfaction or the retry window lapses; in-flight volleys and
-## arrivals never close it), and the reflect pairing set (a reflected torso
-## pass deals one damage and dies on the hurtbox that took it, a shin graze
-## passes under with neither, a blocked back-hit still consumes, and a
-## parried shot survives its own reflect flush). The cone-seek set covers
+## it), the width-aware routing exit (a tangent-clear center ray with a
+## clipping wide lane holds the route), the whiff gate at a muzzle-clear
+## park (settled volleys that never reached the player close the chase
+## handover until arrival satisfaction or the retry window lapses; in-flight
+## volleys and arrivals never close it), and the reflect pairing set (a
+## reflected torso pass deals one damage and dies on the hurtbox that took
+## it, a shin graze passes under with neither, a blocked back-hit still
+## consumes, and a parried shot survives its own reflect flush; the arrow
+## flies the torso and blocked back-hit pairings beside the missile). The
+## cone-seek set covers
 ## the reworked reflect: an empty cone settles straight, an in-cone enemy
 ## is acquired and consumed, an enemy dead behind the launch line stays
 ## excluded, a live lock suppresses acquisition until freed, and a launch
@@ -33,6 +34,7 @@ const ROOM_COLUMNS := 16
 const ROOM_ROWS := 10
 const FRAMES_TO_SETTLE := 3
 const MISSILE_SCENE := "res://entities/projectiles/magic_missile.tscn"
+const ARROW_SCENE := "res://entities/projectiles/arcane_arrow.tscn"
 const STUB_SCRIPT := "res://tests/stub_player_body.gd"
 ## Wall column rows: the column leaves rows 0 and 8-9 open so the mesh stays
 ## connected around its ends (a full-height wall disconnects the halves and
@@ -230,12 +232,8 @@ func _stage_through_wall_muzzles() -> void:
 		_walls_layer.set_cell(cell, 0, Vector2i.ZERO)
 	var strip := _make_block(Vector2(4.5, 5.5), Vector2i(3, 1))
 	var stub := _spawn_stub(TARGET)
-	var necro: Node2D = load(NECRO_SCENE).instantiate()
-	add_child(necro)
-	necro.global_position = NECRO_PARK * CELL_SIZE
-	# Frozen like the whiff stage: exact muzzle geometry, no handover race.
-	necro.process_mode = Node.PROCESS_MODE_DISABLED
-	var attack_state: EnemyAttack = necro.get_node("State Control/EnemyAttack")
+	var attack_state := _park_necro(NECRO_PARK)
+	var necro: BaseEnemy = attack_state.enemy
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var points_blocked := true
@@ -270,12 +268,8 @@ func _stage_hollow_slot_muzzles() -> void:
 	var left_jamb := _make_jamb(Vector2(66.4, 72.0))
 	var right_jamb := _make_jamb(Vector2(90.4, 72.0))
 	var stub := _spawn_stub(TARGET)
-	var necro: Node2D = load(NECRO_SCENE).instantiate()
-	add_child(necro)
-	necro.global_position = NECRO_PARK * CELL_SIZE
-	# Frozen like the whiff stage: exact muzzle geometry, no handover race.
-	necro.process_mode = Node.PROCESS_MODE_DISABLED
-	var attack_state: EnemyAttack = necro.get_node("State Control/EnemyAttack")
+	var attack_state := _park_necro(NECRO_PARK)
+	var necro: BaseEnemy = attack_state.enemy
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var points_blocked := true
@@ -308,11 +302,8 @@ func _stage_buried_volley() -> void:
 	var stub := _spawn_stub(TARGET)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	var group_before := get_tree().get_nodes_in_group("Enemies")
 	var attack_state: EnemyAttack = necro.get_node("State Control/EnemyAttack")
-	attack_state._spawn_projectiles()
-	var spawned := get_tree().get_nodes_in_group("Enemies").filter(
-			func(node: Node) -> bool: return not group_before.has(node))
+	var spawned := _fire_and_diff(attack_state)
 	_check(spawned.size() == 1, "buried volley spawned only the clear muzzle")
 	if spawned.size() == 1:
 		var at_clear: bool = spawned[0].global_position.distance_to(
@@ -339,11 +330,8 @@ func _stage_buried_volley() -> void:
 ## every muzzle in the open the gate defers to the whiff logic. The shelf
 ## cells from the buried stage bury the left and top muzzles here.
 func _stage_band_gate() -> void:
-	var necro: Node2D = load(NECRO_SCENE).instantiate()
-	add_child(necro)
-	necro.global_position = NECRO_PARK * CELL_SIZE
-	necro.process_mode = Node.PROCESS_MODE_DISABLED
-	var attack_state: EnemyAttack = necro.get_node("State Control/EnemyAttack")
+	var attack_state := _park_necro(NECRO_PARK)
+	var necro: BaseEnemy = attack_state.enemy
 	var shelf := _make_block(Vector2(4.0, 4.5), Vector2i(2, 1))
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -407,13 +395,8 @@ func _fire_and_diff(attack_state: EnemyAttack) -> Array:
 ## their live shots (retirement without arrival).
 func _stage_whiff_gate() -> void:
 	var stub := _spawn_stub(WHIFF_STUB_AT)
-	var necro: Node2D = load(NECRO_SCENE).instantiate()
-	add_child(necro)
-	necro.global_position = NECRO_WHIFF_PARK * CELL_SIZE
-	# Freeze the enemy's own state machine: this stage drives the attack
-	# state directly and must not race its live handover loop.
-	necro.process_mode = Node.PROCESS_MODE_DISABLED
-	var attack_state: EnemyAttack = necro.get_node("State Control/EnemyAttack")
+	var attack_state := _park_necro(NECRO_WHIFF_PARK)
+	var necro: BaseEnemy = attack_state.enemy
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 
@@ -553,6 +536,21 @@ func _stage_reflected_torso_pairing() -> void:
 	_check(int(enemy.get_meta("damage_count")) == 1,
 			"reflected torso pass deals exactly one damage")
 	_check(freed, "reflected torso pass consumes on the hurtbox")
+	# The arrow runs the same pairing with no homing: pin the heading only.
+	var arrow := _spawn_scene(ARROW_SCENE, REFLECT_MISSILE_AT)
+	arrow.reflect()
+	arrow.rotation = 0.0
+	var arrow_freed := false
+	var arrow_clock := 0.0
+	while arrow_clock < CONTACT_BUDGET and not arrow_freed:
+		await get_tree().physics_frame
+		arrow_clock += get_physics_process_delta_time()
+		arrow_freed = not is_instance_valid(arrow)
+	_check(int(enemy.get_meta("damage_count")) == 2,
+			"reflected arrow torso pass deals exactly one damage")
+	_check(arrow_freed, "reflected arrow torso pass consumes on the hurtbox")
+	if is_instance_valid(arrow):
+		arrow.queue_free()
 	enemy.queue_free()
 	lock.queue_free()
 	await _clear_stage_actors(stub)
@@ -603,7 +601,7 @@ func _stage_reflected_shin_graze() -> void:
 
 ## A block held away from the hit still takes the damage without parrying;
 ## the tick sweep must consume the shot the old flush handler refused to
-## free while blocking.
+## free while blocking. The arrow flies the same pairing beside the missile.
 func _stage_blocked_back_hit_pairing() -> void:
 	var stub := _spawn_stub(Vector2(4.0, 5.0))
 	stub.combat.blocking = true
@@ -617,6 +615,16 @@ func _stage_blocked_back_hit_pairing() -> void:
 			freed = true
 			break
 	_check(freed, "blocked back-hit consumes on the player body")
+	var arrow := _spawn_scene(ARROW_SCENE, Vector2(2.5, 5.0))
+	var arrow_freed := false
+	var arrow_clock := 0.0
+	while arrow_clock < CONTACT_BUDGET and not arrow_freed:
+		await get_tree().physics_frame
+		arrow_clock += get_physics_process_delta_time()
+		arrow_freed = not is_instance_valid(arrow)
+	_check(arrow_freed, "blocked back-hit consumes on the arrow body")
+	if is_instance_valid(arrow):
+		arrow.queue_free()
 	await _clear_stage_actors(stub)
 
 
@@ -936,11 +944,27 @@ func _spawn_stub(at: Vector2) -> CharacterBody2D:
 	return stub
 
 
+func _spawn_scene(path: String, at: Vector2) -> Node2D:
+	var scene: Node2D = load(path).instantiate()
+	add_child(scene)
+	scene.global_position = at * CELL_SIZE
+	return scene
+
+
 func _spawn_missile(at: Vector2) -> Node2D:
-	var missile: Node2D = load(MISSILE_SCENE).instantiate()
-	add_child(missile)
-	missile.global_position = at * CELL_SIZE
-	return missile
+	return _spawn_scene(MISSILE_SCENE, at)
+
+
+## Parks a necromancer at `at` (tile units) and returns its EnemyAttack
+## state; frozen parks stop the whole body (exact muzzle geometry, no
+## live handover race).
+func _park_necro(at: Vector2, frozen := true) -> EnemyAttack:
+	var necro: Node2D = load(NECRO_SCENE).instantiate()
+	add_child(necro)
+	necro.global_position = at * CELL_SIZE
+	if frozen:
+		necro.process_mode = Node.PROCESS_MODE_DISABLED
+	return necro.get_node("State Control/EnemyAttack")
 
 
 func _clear_stage_actors(stub: Node2D) -> void:

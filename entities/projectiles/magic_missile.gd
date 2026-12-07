@@ -9,7 +9,7 @@ extends Node2D
 
 ## Environment bit: the only geometry the mode check treats as blocking
 ## (walls and prop bodies, per the aim-gate convention).
-const BLOCKING_MASK := 1 << 2
+const BLOCKING_MASK := BaseEnemy.AIM_BLOCKING_MASK
 
 ## Lateral clearance the routing-exit lanes sweep: the body runs about
 ## ±2 px off its spine, so an exit gate as ray-thin as the entry check
@@ -25,14 +25,13 @@ const EXIT_CLEARANCE_PX := 3.0
 ## Turn radius = speed / turn_speed (~15 px): a U-turn must fit a
 ## two-tile corridor.
 @export var turn_speed = 5.5
-## Reflected seek cone: aggressive by design — range is a screen and a
-## half at the 6x camera zoom and the half-angle covers every direction
-## short of a rear quarter, so a parry hunts targets beside and nearly
-## behind the shooter. The acquisition query carries no line-of-sight
-## gate on purpose: locks behind corners are the trick-shot identity that
+## Reflected seek cone: range is a screen and a half at the 6x camera
+## zoom and the half-angle covers every direction short of a rear
+## quarter, so a parry hunts targets beside and nearly behind the
+## shooter. The acquisition query carries no line-of-sight gate on
+## purpose: locks behind corners are the trick-shot identity that
 ## separates the missile from the straight-flying arrow (walls still end
-## the flight; the tight turn radius is what earns the corner). Tuned at
-## the necromancer playtest.
+## the flight; the tight turn radius is what earns the corner).
 @export var seek_range := 480.0
 ## Half-angle of the acquisition cone, measured off the missile's own
 ## heading.
@@ -44,7 +43,6 @@ const EXIT_CLEARANCE_PX := 3.0
 ## Seconds the shot may hunt before self-freeing. A dodged missile
 ## otherwise re-hunts indefinitely, stacking a live light, per-tick flight
 ## work, and volley telemetry for as long as the player keeps dodging.
-## Same medicine as the arrow's max_lifetime.
 @export var max_lifetime := 10.0
 ## Seconds between blocked-line checks while flying direct arcs.
 @export var route_check_interval := 0.1
@@ -56,9 +54,9 @@ const EXIT_CLEARANCE_PX := 3.0
 ## Waypoint switch radius. Distance-based because plane tests are
 ## lateral-blind: when a repath's clamped path start falls behind the
 ## missile, "past the plane" cascades through far waypoints and the missile
-## aims at the player instead of the route (probe-verified). 18.0 gives the
-## fast arc more slack than the followers' 12px reach and covers the +12px
-## forward hitbox.
+## aims at the player instead of the route. 18.0 gives the fast arc more
+## slack than the followers' 12px reach and covers the +12px forward
+## hitbox.
 @export var waypoint_reach := 18.0
 
 var reflected = false
@@ -74,6 +72,9 @@ var _lifetime := 0.0
 ## Countdown to the next targetless cone sweep while reflected; the first
 ## sweep runs immediately.
 var _seek_clock := 0.0
+## Dead-straight seconds remaining after passing the player
+## (see track_resume_delay).
+var _track_resume_clock := 0.0
 ## Preallocated acquisition query: the shape is constant, only the origin
 ## moves (see _acquire_cone_target).
 var _seek_query: PhysicsShapeQueryParameters2D
@@ -89,6 +90,7 @@ var _clear_clock := 0.0
 
 @onready var _anim: AnimationPlayer = $AnimationPlayer
 @onready var _hitbox: Area2D = $Hitbox
+@onready var _sprite: Sprite2D = $Sprite2D
 
 
 func _ready() -> void:
@@ -135,17 +137,18 @@ func _physics_process(delta: float) -> void:
 	# same-frame parry has already set reflected and keeps the shot, while
 	# a blocked back-hit — damage without a parry — still pairs with the
 	# consume the way a plain hit does.
-	if not reflected:
-		for body in _hitbox.get_overlapping_bodies():
-			if body == player:
-				queue_free()
-				break
+	if not reflected and _hitbox.get_overlapping_bodies().has(player):
+		queue_free()
 
 	var distance_to_player = global_position.distance_to(player.global_position)
 	if not passed and not reflected and not _routing \
 			and distance_to_player < leniency_threshold:
 		passed = true
-		_resume_tracking_later()
+		_track_resume_clock = track_resume_delay
+	if passed:
+		_track_resume_clock -= delta
+		if _track_resume_clock <= 0.0:
+			passed = false
 
 	# Arrival telemetry runs in every flight mode — a routed missile that
 	# rounds cover and reaches the player's area is the volley succeeding —
@@ -160,16 +163,12 @@ func _physics_process(delta: float) -> void:
 		_anim.play(&"Track")
 
 
-## Direct-seek homing — the pre-routing flight, unchanged: wherever the line
-## to the player is clear, the missile keeps today's arc character.
+## Direct-seek homing — the pre-routing flight: wherever the line to the
+## player is clear, the missile arcs at the player under the shared turn cap.
 func _steer_direct(delta: float) -> void:
-	var target_direction = (player.global_position - global_position).normalized()
-	var target_angle = target_direction.angle()
-
-	# Smooth rotation toward target angle
+	var target_angle := (player.global_position - global_position).normalized().angle()
 	rotation = lerp_angle(rotation, target_angle, delta * turn_speed)
 	direction = Vector2.RIGHT.rotated(rotation)
-
 
 
 ## Cover routing: the same turn cap steers at mesh waypoints, so routed
@@ -244,9 +243,9 @@ func _query_route() -> PackedVector2Array:
 
 ## Entry-side lane check (Environment only), throttled by the caller.
 ## Ray-thin on purpose: eager routing engages sooner, and a genuine
-## sidestep leaves the line clear at any width — the crash it produces on
-## tight outmaneuvers is the tuning this projectile ships with. The exit
-## side is width-aware (see _lane_clear_wide).
+## sidestep leaves the line clear at any width — the crash on tight
+## outmaneuvers is accepted. The exit side is width-aware
+## (see _lane_clear_wide).
 func _line_to_player_clear() -> bool:
 	var space := get_world_2d().direct_space_state
 	var query := PhysicsRayQueryParameters2D.create(
@@ -259,7 +258,7 @@ func _line_to_player_clear() -> bool:
 ## EXIT_CLEARANCE_PX. Routing releases onto direct arcs only when every
 ## lane reads clear for the full hysteresis window — a center ray that
 ## merely grazes a corner must not hand a turning missile an arc that
-## clips it. The entry check stays ray-thin by design.
+## clips it.
 func _lane_clear_wide() -> bool:
 	var space := get_world_2d().direct_space_state
 	var lateral := (player.global_position - global_position).normalized().orthogonal()
@@ -295,8 +294,8 @@ func _steer_reflected(delta: float) -> void:
 
 ## Forward-cone acquisition: the nearest living BaseEnemy owning an
 ## EnemyHurtbox surface inside seek_range and within the seek_cone_deg
-## half-angle of the current heading. No line-of-sight gate — around-corner
-## locks are the design; steering must earn them.
+## half-angle of the current heading. No line-of-sight gate (see the
+## seek_range export); steering must earn around-corner locks.
 func _acquire_cone_target() -> Node2D:
 	_seek_query.transform = Transform2D(0.0, global_position)
 
@@ -318,12 +317,6 @@ func _acquire_cone_target() -> Node2D:
 	return best
 
 
-## Pauses homing briefly after passing the player; one timer per pass instead
-## of one per frame.
-func _resume_tracking_later() -> void:
-	await get_tree().create_timer(track_resume_delay).timeout
-	passed = false
-
 func reflect():
 	reflected = true
 
@@ -333,28 +326,23 @@ func reflect():
 		volley_report.retire()
 		volley_report = null
 
-	# The shot now hurts through enemy hurtboxes and self-frees on them and
-	# on walls: the consume surface equals the damage surface, so a torso
-	# pass can no longer pierce after dealing damage and a shin graze can
-	# no longer vanish without dealing any.
-	var hitbox = $Hitbox
-	hitbox.collision_layer = 1 << 5             # Layer 6 (PlayerHitbox)
-	hitbox.collision_mask = (1 << 2) | (1 << 8) # Walls + enemy hurtboxes
+	# The shot hurts through enemy hurtboxes and self-frees on them and on
+	# walls: the consume surface equals the damage surface, so a torso pass
+	# cannot pierce after dealing damage and a shin graze cannot vanish
+	# without dealing any.
+	_hitbox.collision_layer = 1 << 5             # Layer 6 (PlayerHitbox)
+	_hitbox.collision_mask = (1 << 2) | (1 << 8) # Walls + enemy hurtboxes
 
-	var sprite = $Sprite2D  # Replace with your actual node path
-	var shader_material := sprite.material as ShaderMaterial
-
-	# Set flash color to #0076e3 (RGB: 0, 118, 227)
+	# Reflected shots read as player-owned: blue flash + light.
+	var shader_material := _sprite.material as ShaderMaterial
 	shader_material.set_shader_parameter("flash_color", Color8(0, 118, 227))
-
-	# Set flash value to max (fully show the flash color)
 	shader_material.set_shader_parameter("flash_value", 0.60)
-
 	$PointLight2D.color = Color.html("#0076e3")
 
 	var mouse_direction: Vector2 = (get_global_mouse_position() - global_position).normalized()
 	launch_angle = mouse_direction.angle()
 	rotation = launch_angle
+
 
 ## World-impact consume: walls and any non-player body end the flight.
 ## Player contact is owned by the tick sweep in _physics_process, which

@@ -10,8 +10,6 @@ extends CharacterBody2D
 ## PlayerHurtbox skips its parry branch for this surface.
 var unblockable := true
 
-var shooter: CharacterBody2D = null
-
 func _ready() -> void:
 	$AnimationPlayer.play("Play")
 	velocity = Vector2.RIGHT.rotated(rotation) * speed

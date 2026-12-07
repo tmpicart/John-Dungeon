@@ -9,16 +9,14 @@ extends Node2D
 ## PlayerHurtbox skips its parry branch for this surface.
 var unblockable := true
 
-var shooter: CharacterBody2D = null
-
 @onready var hitbox: Area2D = $Hitbox
 
 func _ready() -> void:
+	$AnimationPlayer.play("Play")
 	hitbox.area_entered.connect(_on_hitbox_area_entered)
 
 func _physics_process(delta: float) -> void:
 	global_position += Vector2.RIGHT.rotated(rotation) * speed * delta
-	$AnimationPlayer.play("Play")
 
 func destroy() -> void:
 	queue_free()

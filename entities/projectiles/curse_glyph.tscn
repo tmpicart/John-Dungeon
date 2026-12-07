@@ -69,6 +69,7 @@ fill_to = Vector2(0.830275, 0.169725)
 [node name="Curse" type="Area2D"]
 scale = Vector2(3, 3)
 z_index = -1
+collision_layer = 0
 script = ExtResource("1_7fpou")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]

@@ -6,19 +6,18 @@ extends Area2D
 @export var duration := 10
 @export var speed_division_factor := 2
 
-var player  # Player root (movement subsystem access)
+var player: Node
 var applied := false
 var restored_speed := 0
 var restored_dash_speed := 0
 
 func _ready() -> void:
-	player = get_tree().get_first_node_in_group("Player")
+	player = Global.player
 	var animation_player: AnimationPlayer = $AnimationPlayer
 	animation_player.play("Play")
 	await animation_player.animation_finished
 	animation_player.play("Flash")
-	await get_tree().create_timer(duration).timeout
-	destroy()
+	get_tree().create_timer(duration).timeout.connect(destroy)
 
 func destroy() -> void:
 	if applied and is_instance_valid(player):
