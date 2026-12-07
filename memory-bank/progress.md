@@ -62,3 +62,4 @@ Migration complete: frameworks R-01..R-33 landed; current lead and task order: `
 - 2026-12-07 | qa | QA-T test-suite consolidation closed: probes dedupe onto shared probe_harness.gd, volley-tag ledgers re-based, gdlint 16/16 clean, ten probes green; no behavior change.
 - 2026-12-07 | qa | QA-X closed: projectile/flash/glow dedupe, probe ledgers re-based, conventions codified; audit log retired — program complete.
 - 2026-12-07 | fix | Final polish closes the audit: prop_glow resource repair, force-current rotation reset, slide damping rename (no behavior change), docs compression; qa_gate green 10/10.
+- 2026-12-07 | chore | QA gate retired: qa_gate.ps1 + John-Dungeon-qa folder deleted; techContext gate bullets removed; probes stay documented.
