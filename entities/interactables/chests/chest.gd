@@ -60,4 +60,3 @@ func _spawn(scene: PackedScene, wave: int) -> void:
 
 func _next_wave_size() -> int:
 	return 2 + randi() % 2
-

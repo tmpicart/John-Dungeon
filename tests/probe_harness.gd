@@ -298,7 +298,7 @@ func _current_state(enemy: BaseEnemy) -> State:
 
 ## Live volley shots: the projectile scripts parent to the current scene
 ## at spawn (enemy_attack.gd), so a children scan with the script filter
-## replaces the retired "Enemies" group ledger (D-9c).
+## counts them without a group ledger.
 func _live_projectiles() -> Array[Node]:
 	var shots: Array[Node] = []
 	for node in get_tree().current_scene.get_children():

@@ -164,6 +164,9 @@ func _global_sprite_rect(sprite: Sprite2D) -> Rect2:
 	return Rect2(lo, hi - lo)
 
 
+## Sheet-grid cell size in pixels. Truncation is intended: shipped sheets
+## divide exactly into their hframes/vframes grids.
+@warning_ignore("integer_division")
 func _frame_pixel_size(sprite: Sprite2D) -> Vector2i:
 	if sprite.region_enabled:
 		return Vector2i(sprite.region_rect.size)
