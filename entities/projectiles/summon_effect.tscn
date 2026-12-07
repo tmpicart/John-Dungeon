@@ -35,7 +35,6 @@ fill_to = Vector2(0.830275, 0.169725)
 
 [node name="Summon Effect" type="Sprite2D"]
 light_mask = 0
-position = Vector2(0, -13)
 scale = Vector2(0.4, 0.4)
 texture = ExtResource("1_d2l8j")
 hframes = 9

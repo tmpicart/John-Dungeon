@@ -116,6 +116,12 @@ func enter() -> void:
 	# RVO steering runs only while a movement state owns the agent; the
 	# signal keeps emitting while avoidance is enabled, so leave it clean.
 	navigation_agent.velocity_computed.connect(_on_velocity_computed)
+	# Connected before the null-player handover below: exit() disconnects
+	# unconditionally, so the bail-out has to route through it (chase's own
+	# guard terminates the case in idle).
+	if player == null:
+		transition_to(chase_state)
+		return
 	_pick_escape_route()
 
 

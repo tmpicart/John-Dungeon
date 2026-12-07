@@ -2,12 +2,13 @@ extends State
 class_name EnemySummon
 
 ## Shared summon state: plays the summoner's action animation, then spawns
-## creatures on summonable tiles connected to the summoner's position
-## (flood-fill bounded by summon_radius, so summons stay in the same room).
-## Candidate cells are occupancy-checked against bodies and areas, so spawns
-## never land inside props, entities, or the player. Composition — creature,
-## effect, counts, cooldown, animation, sfx — is configured per summoner.
-## R-43 room markers supersede tile scanning.
+## creatures on summonable tiles connected to the summoner's position — the
+## flood-fill explores the whole connected region; summon_radius bounds only
+## the accepted spawn list, and summonable connectivity (walls) keeps summons
+## in the same room. Candidate cells are occupancy-checked against bodies and
+## areas, so spawns never land inside props, entities, or the player.
+## Composition — creature, effect, counts, cooldown, animation, sfx — is
+## configured per summoner. R-43 room markers supersede tile scanning.
 
 const CELL_NEIGHBORS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 ## Physics layers blocked for spawn placement: Player, Enemies, Environment,
@@ -106,9 +107,11 @@ func _spawn_creatures() -> void:
 	for position in positions:
 		_spawn_summon(position, summoned_creature)
 
-## Spawns the materialize effect, then the creature after spawn_delay.
-## Fire-and-forget coroutine: callers schedule whole sets at once while each
-## creature materializes after its own telegraph. A dead summoner cancels.
+## Spawns the materialize effect, then schedules the creature's arrival on a
+## state-owned one-shot telegraph timer. Fire-and-forget: callers schedule
+## whole sets at once while each creature materializes after its own
+## telegraph. A dead summoner cancels via node teardown — the timers die
+## with this state, so no resume lands on a freed instance.
 func _spawn_summon(position: Vector2, creature: PackedScene) -> void:
 	# The reservation holds budget through the telegraph so a second cast
 	# in the window cannot push the set past the live cap.
@@ -118,9 +121,22 @@ func _spawn_summon(position: Vector2, creature: PackedScene) -> void:
 		get_tree().current_scene.add_child(effect)
 		effect.global_position = position
 
-	await get_tree().create_timer(spawn_delay).timeout
-	if not is_instance_valid(enemy):
-		return
+	# State-owned one-shot timer instead of a tree-owned SceneTreeTimer
+	# await: a summoner freed inside the window (room teardown, restart)
+	# tears the pending telegraph down with it. Connect order runs
+	# materialize before the timer's self-free on the same emission.
+	var telegraph := Timer.new()
+	telegraph.one_shot = true
+	add_child(telegraph)
+	telegraph.timeout.connect(_materialize.bind(position, creature))
+	telegraph.timeout.connect(telegraph.queue_free)
+	telegraph.start(spawn_delay)
+
+
+## Telegraph expiry: release the reserved budget slot, then materialize
+## unless the summoner died inside the window or the spot stopped being
+## clear.
+func _materialize(position: Vector2, creature: PackedScene) -> void:
 	enemy.release_pending_summon()
 	if enemy.is_dead:
 		return
@@ -133,8 +149,9 @@ func _spawn_summon(position: Vector2, creature: PackedScene) -> void:
 	enemy.register_summon(instance)
 	instance.global_position = position
 
-## Flood-fills from the summoner's cell through connected summonable tiles,
-## bounded by the summon radius, so spawns cannot land across walls.
+## Flood-fills from the summoner's cell through the whole connected
+## summonable region — walls, not the radius, keep spawns in the room; the
+## radius bounds only the accepted spawn list.
 func _get_valid_summon_positions(max_count: int, tilemap: TileMapLayer) -> Array:
 	var radius_px := float(summon_radius * tilemap.tile_set.tile_size.x)
 	var radius_sq := radius_px * radius_px
