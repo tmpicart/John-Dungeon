@@ -11,7 +11,8 @@ signal interacted
 ## Seconds a flashed prompt message shows (see flash_prompt).
 const MESSAGE_TIME := 1.0
 
-## Cache of measured opaque-frame bounds, keyed per texture and frame.
+## Cache of measured opaque-frame bounds, keyed per texture and
+## scanned window.
 static var _used_rect_cache := {}
 
 @export var prompt: String = ""
@@ -166,26 +167,33 @@ func _global_sprite_rect(sprite: Sprite2D) -> Rect2:
 
 ## Sheet-grid cell size in pixels. Truncation is intended: shipped sheets
 ## divide exactly into their hframes/vframes grids.
-@warning_ignore("integer_division")
 func _frame_pixel_size(sprite: Sprite2D) -> Vector2i:
 	if sprite.region_enabled:
 		return Vector2i(sprite.region_rect.size)
-	var tex_size := Vector2i(sprite.texture.get_size())
-	return tex_size / Vector2i(maxi(sprite.hframes, 1), maxi(sprite.vframes, 1))
+	var size := sprite.texture.get_size()
+	var grid := Vector2(maxi(sprite.hframes, 1), maxi(sprite.vframes, 1))
+	# floori truncates in-function, avoiding NARROWING_CONVERSION.
+	return Vector2i(floori(size.x / grid.x), floori(size.y / grid.y))
 
 
 ## Opaque bounds of the current frame, in frame-local sheet pixels,
-## cached per texture and frame pair. Zero-size when the frame has no
+## cached per texture and scanned window. Zero-size when the frame has no
 ## opaque pixels.
 func _frame_used_rect(sprite: Sprite2D) -> Rect2i:
 	var texture := sprite.texture
-	var cache_key := "%s|%d|%s" % [texture.resource_path,
-			texture.get_instance_id(), sprite.frame_coords]
+	var frame_size := _frame_pixel_size(sprite)
+	var origin := frame_size * sprite.frame_coords
+	if sprite.region_enabled:
+		# Region sprites draw region_rect directly — frames do not apply.
+		origin = Vector2i(sprite.region_rect.position)
+	# Key on the scanned window, not the frame alone: shared sheets can be
+	# cut into different grids (or region-sliced) per consumer, so the same
+	# texture + frame_coords pair can describe different pixel windows.
+	var cache_key := "%s|%d|%s|%dx%d" % [texture.resource_path,
+			texture.get_instance_id(), origin, frame_size.x, frame_size.y]
 	if _used_rect_cache.has(cache_key):
 		return _used_rect_cache[cache_key]
 	var image := texture.get_image()
-	var frame_size := _frame_pixel_size(sprite)
-	var origin := frame_size * sprite.frame_coords
 	var lo := Vector2i(frame_size)
 	var hi := Vector2i(-1, -1)
 	if image != null:
