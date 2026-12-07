@@ -7,8 +7,6 @@
 | Archer whiff repositioning | Ships OFF by default | F-2 dedicated look — F-1 closed with no archer read |
 | Necromancer fires from bad spots | Resolved: arrival-satisfied whiff gate + EnemyReposition + panic reflexes shipped (cd7473a..2260066) | Tuning continues via scene exports |
 
-Resolved 2026-10-13 decisions landed in owning docs: aim → systemPatterns; wand/potion → productContext + S-5/S-6 rows; S-2 → its row; unknown assets → ASSETS.md (closed as-is).
-
 ## Combat feel & verdicts — F-
 | ID | Sz | Task | Notes |
 |---|---|---|---|
@@ -22,7 +20,7 @@ Resolved 2026-10-13 decisions landed in owning docs: aim → systemPatterns; wan
 | F-9 | M | Death/restart flow | Restart prompt/option on player death |
 | F-10 | S | Boss pacing | Inter-attack cooldowns, magic missile lifetime |
 | F-11 | M | Volley light cost | Projectile PointLight2D burst render cost during volleys |
-| F-12 | S | Code-comment sweep | 6 pre-rework comment sites → current-behavior voice: enemy_summon.gd:161,199; player_attack.gd:5; player_block.gd:5; max_hp_item.gd:5; player_movement.gd:4; dedupe the doubled R-40-debt note — absorbed into the quality audit (QA-1/QA-4/QA-6) |
+| F-12 | S | Code-comment sweep | 6 pre-rework comment sites → current-behavior voice: enemy_summon.gd:161,199; player/states/player_attack.gd:5; player/states/player_block.gd:5; shop/items/max_hp_item.gd:5; player_movement.gd:4 |
 | F-13 | M | Contact damage perspective geometry | PARKED pending F-14: redo the green-slime contact surface (→ body-height capsule, house convention "feet circles move, body shapes hurt"; slime_contact probe re-park rides along) against a conformant player — enemy-side reach compensation cannot bridge the dead zone its lifted body circle manufactures |
 | F-14 | M/L | Player perspective geometry + debug palette | Player conforms to the house convention: feet circle r4 @ origin (body circle lifted (0,−2)); body-height capsule hurtbox (round movement-twin now); palette standard hit=red / hurt=green / collision=blue across combat surfaces (outliers: player hurtbox red, weapon + flail-Attack2 pink, archer alpha 0.09); re-park slime_contact + missile reflect stages; unpark F-13; palette row → systemPatterns |
 ## Frameworks — R- room blocks & descent · D-9 group retirement
@@ -40,7 +38,7 @@ D-9 convention (Godot docs + Game Programming Patterns "Service Locator"): `Glob
 | R-46 | S | Tileset nav-polygon cleanup | Delete the dead painted nav polygons from `custom_dungeon.tres` (runtime bakes instead); optional bake debug draw |
 | D-10 | — | Enemy brain split threshold | Single shared state tree until an enemy-count/perf threshold justifies splitting chase/attack off |
 | D-9a | M | `Global.player` migration | Enemy states remaining: idle + pounce (both read the `"Player"` group in `enter()`); chase/retreat and the boss states are migrated |
-| D-9c | M | Vestigial tag strip | `"Enemies"` strip = 4 projectile scene tags + the boss-spawn `add_to_group` sites were stripped at QA-7 (no production reader); combatant-root tags stay (beam + retreat_probe's stray-summon sweep consume); the volley tag at `enemy_attack.gd:150` is consumerless — the probe ledgers and the teardown sweep read `current_scene` children — strips with the rest; `"health"` confirmed consumerless — strip; keep smoke stubs' `"Player"` |
+| D-9c | M | Vestigial tag strip | Remaining consumerless tags: the volley tag at `enemy_attack.gd:150` (probe ledgers + teardown sweep read `current_scene` children) and the `"health"` tag on test_room.tscn's HeartBar — strip both; combatant-root tags stay (beam + retreat_probe stray-summon sweep consume); smoke stubs' `"Player"` stays |
 ## Content tracks — S- systems · E- enemies · W- descent slices · B- bosses
 Variants = new/modified attack + additional effects (S-2 when unparked) + shading — not config-only tints. Build order: S-1 → E-1 → S-4 → S-3 → S-5 → S-6 → S-7 (S-2 parked).
 | ID | Task | Notes |
