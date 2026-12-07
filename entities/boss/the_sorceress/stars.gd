@@ -9,8 +9,8 @@ extends State
 @export var amount := 7
 @export var delay := 0.3
 
-var player: Node2D
-var boss  # TheSorceress (phase gate)
+var boss: TheSorceress
+var _stars_left := 0
 
 func _ready() -> void:
 	boss = actor
@@ -21,16 +21,18 @@ func enter() -> void:
 		return
 
 	boss.velocity = Vector2.ZERO
-	player = get_tree().get_first_node_in_group("Player")
+	_stars_left = amount
 	if await boss.run_action_animation("Cast"):
-		for i in amount:
-			_update_raycast()
-			await _launch_projectile()
-	transition_to(cast_state)
+		_launch_next_star()
+	else:
+		transition_to(cast_state)
 
 func _update_raycast() -> void:
+	var player := Global.player as Node2D
+	if player == null:
+		return
 	var direction = (player.global_position - boss.global_position).normalized()
-	ray_cast.rotation = direction.angle()
+	ray_cast.global_rotation = direction.angle()
 
 func _launch_projectile() -> void:
 	if projectile == null:
@@ -38,6 +40,18 @@ func _launch_projectile() -> void:
 	var proj = projectile.instantiate()
 	proj.rotation = ray_cast.rotation
 	get_tree().current_scene.add_child(proj)
-	proj.add_to_group("Enemies")
 	proj.global_position = boss.global_position + Vector2(0, -40)  # chest height
-	await get_tree().create_timer(delay).timeout
+
+func _launch_next_star() -> void:
+	if _stars_left <= 0:
+		transition_to(cast_state)
+		return
+	_stars_left -= 1
+	_update_raycast()
+	_launch_projectile()
+	get_tree().create_timer(delay).timeout.connect(_next_star)
+
+func _next_star() -> void:
+	if boss.is_dead:
+		return
+	_launch_next_star()

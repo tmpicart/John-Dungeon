@@ -11,8 +11,8 @@ extends State
 @export var beam_damage := 2
 @export var beam_recovery := 5.0
 
-var player  # Player root (combat subsystem access)
-var boss  # velocity + action flow
+var player: CharacterBody2D
+var boss: TheSorceress
 var sprite: Sprite2D
 var target_rotation := 0.0
 var current_rotation := 0.0
@@ -30,10 +30,9 @@ func enter() -> void:
 		if body is CharacterBody2D:
 			beam_cast.add_exception(body)
 
-	player = get_tree().get_first_node_in_group("Player")
+	player = Global.player as CharacterBody2D
 	boss.velocity = Vector2.ZERO
 	charge_sfx.play()
-	await get_tree().process_frame
 	boss.run_action_animation("Beam")
 	beam_cast.enabled = true
 	beam_line.visible = true
@@ -69,12 +68,18 @@ func _update_laser() -> void:
 		beam_line.points = [Vector2.ZERO, beam_cast.target_position]
 
 func _on_beam_duration_timeout() -> void:
+	if boss.is_dead:
+		return
 	beam_cast.enabled = false
 	_disappear()
 	# The recovery window is her vulnerable punish window.
 	boss.begin_exposure(beam_recovery)
-	await get_tree().create_timer(beam_recovery).timeout
+	get_tree().create_timer(beam_recovery).timeout.connect(_end_recovery)
+
+func _end_recovery() -> void:
 	beam_line.visible = false
+	if boss.is_dead:
+		return
 	transition_to(cast_state)
 
 func _appear() -> void:

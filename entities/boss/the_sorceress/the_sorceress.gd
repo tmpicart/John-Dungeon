@@ -1,4 +1,5 @@
 extends BaseEnemy
+class_name TheSorceress
 
 ## Boss body on the enemy framework: non-interruptible (hits flash + damage
 ## only), with the phase-2 gate here. Fight choreography lives in the state
@@ -14,6 +15,13 @@ var _expose_id := 0
 @onready var flash_player: AnimationPlayer = $FlashPlayer
 @onready var slide_hitbox: EnemyHitbox = $"Slide Hitbox"
 @onready var melee_hitbox: EnemyHitbox = $"Melee Hitbox"
+@onready var beam_cast: RayCast2D = $BeamRaycast
+@onready var beam_line: Line2D = $BeamRaycast/BeamLine
+@onready var beam_particles: GPUParticles2D = $BeamRaycast/GPUParticles2D
+
+## The non-interruptible invariant belongs to the class, not the scene.
+func _init() -> void:
+	interruptible = false
 
 ## Phase-2 gate shared by the Engage/Cast pickers.
 func should_transition_phase() -> bool:
@@ -25,6 +33,9 @@ func kill():
 	exposed = false
 	_reset_flash()
 	disable_attack_surfaces()
+	# A corpse has no state ticks — no picker rolls, swings, or beams after death.
+	state_control.set_physics_process(false)
+	state_control.set_process(false)
 	super()
 
 ## Parry response: a stagger — the current animation freezes on the yellow
@@ -36,21 +47,29 @@ func stun() -> void:
 	_cancel_flows()
 	state_control.transition_to(stun_state)
 
-## Attack surfaces live either outside animations (slides) or inside their
-## animation tracks (melee swing); neither may survive an interrupt or death.
+## Attack surfaces live outside animations (slides), inside their animation
+## tracks (melee swing), or on the beam ray; none may survive an interrupt or death.
 func disable_attack_surfaces() -> void:
 	is_glide = false
 	slide_hitbox.set_active(false)
 	melee_hitbox.set_active(false)
+	# set_enabled only flips flags and clears `collided` — flush-safe from the
+	# Hurtbox signal, no space query.
+	beam_cast.enabled = false
+	beam_line.visible = false
+	beam_particles.emitting = false
 
 ## Vulnerable window: yellow pulse + doubled damage. Used by the stagger state
-## and the beam's recovery timeout. Nothing interrupts her attacks.
+## and the beam's recovery timeout. Nothing interrupts her attacks. The
+## connection dies with the node, so a death inside the window cannot resume
+## on a freed instance.
 func begin_exposure(duration: float) -> void:
 	_expose_id += 1
-	var id = _expose_id
 	exposed = true
 	flash_player.play("Vulnerable")
-	await get_tree().create_timer(duration).timeout
+	get_tree().create_timer(duration).timeout.connect(_end_exposure.bind(_expose_id))
+
+func _end_exposure(id: int) -> void:
 	if id != _expose_id:
 		return
 	exposed = false
@@ -76,7 +95,7 @@ func _play_hit_flash() -> void:
 	if exposed and not is_dead:
 		flash_player.play("Vulnerable")
 
-func handle_animations() -> void:
+func handle_animations(_delta: float) -> void:
 	# Her only locomotion animation is the glide loop; walking plays Idle.
 	if is_glide:
 		animation_player.play("Move")
@@ -88,5 +107,3 @@ func handle_animations() -> void:
 			$Sprite2D.scale.x = -1
 		else:
 			$Sprite2D.scale.x = 1
-
-		last_velocity_x = velocity.x

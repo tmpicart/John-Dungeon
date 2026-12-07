@@ -9,7 +9,7 @@ extends State
 ## tuned to the glyph's 0.4s arm delay.
 @export var lead_time := 0.5
 
-var boss  # velocity control
+var boss: TheSorceress
 
 func _ready() -> void:
 	boss = actor
@@ -17,7 +17,10 @@ func _ready() -> void:
 func enter() -> void:
 	boss.velocity = Vector2.ZERO
 	if await boss.run_action_animation("Cast"):
-		var player = get_tree().get_first_node_in_group("Player")
+		var player := Global.player as CharacterBody2D
+		if player == null:
+			transition_to(cast_state)
+			return
 		var glyph = curse_glyph.instantiate()
 		get_tree().current_scene.add_child(glyph)
 		# Cap the lead at walk speed: a mid-dash sample must not fling the

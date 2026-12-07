@@ -8,7 +8,7 @@ extends State
 ## Seconds she stays staggered (and exposed).
 @export var duration := 3.0
 
-var boss  # TheSorceress (velocity, stun flag, flash)
+var boss: TheSorceress
 
 func _ready() -> void:
 	boss = actor
@@ -21,7 +21,9 @@ func enter() -> void:
 	# parry's area signal is still inside the physics flush.
 	boss.animation_player.pause()
 	boss.begin_exposure(duration)
-	await get_tree().create_timer(duration).timeout
+	get_tree().create_timer(duration).timeout.connect(_end_stagger)
+
+func _end_stagger() -> void:
 	if boss.is_dead:
 		return
 	transition_to(return_state)

@@ -9,7 +9,7 @@ extends State
 @export var cast_state: State
 @export var slide_away_state: State
 
-var boss  # TheSorceress (phase gate)
+var boss: TheSorceress
 
 func _ready() -> void:
 	boss = actor

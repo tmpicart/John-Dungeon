@@ -27,7 +27,7 @@ func _spawn_creatures() -> void:
 		push_error("%s: no TileMapLayer found for summon placement" % get_path())
 		return
 
-	var boss = enemy
+	var boss := enemy as TheSorceress
 	var requests: Array = []
 	if boss.phase2:
 		if randi_range(1, 2) == 1:

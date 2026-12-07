@@ -8,14 +8,10 @@ extends Node2D
 ## PlayerHurtbox skips its parry branch for this surface.
 var unblockable := true
 
-var shooter: CharacterBody2D = null
-var player: CharacterBody2D
-
 func destroy():
 	queue_free()
 
-func _ready():
+func _ready() -> void:
 	$AnimationPlayer.play("Play")
 	var duration = $AnimationPlayer.current_animation_length
-	await get_tree().create_timer(duration).timeout
-	destroy()
+	get_tree().create_timer(duration).timeout.connect(destroy)

@@ -1,7 +1,9 @@
 extends State
 
 ## Ranged picker: closes to cast range while aiming, then rolls the attack
-## table on an unobstructed aim. The phase gate routes to Intervention first.
+## table once the aim ray finds the player body — the ray carries the Player
+## bit only, so walls never gate the roll. The phase gate routes to
+## Intervention first.
 
 @export var ray_cast: RayCast2D
 @export var intervention_state: State
@@ -15,28 +17,28 @@ extends State
 @export var engage_state: State
 ## Approach stop distance in px.
 @export var cast_range := 75.0
-## Damped approach: velocity = raw direction * speed, easing in near the player.
-@export var speed := 0.5
+## Damped approach: velocity = raw direction * approach_damping, easing in near the player.
+@export var approach_damping := 0.5
 
 var player: CharacterBody2D
-var boss  # TheSorceress (phase gate)
+var boss: TheSorceress
 
 func _ready() -> void:
 	boss = actor
 
 func enter() -> void:
-	player = get_tree().get_first_node_in_group("Player")
+	player = Global.player as CharacterBody2D
 
 func physics_update(_delta: float) -> void:
 	if player == null:
-		player = get_tree().get_first_node_in_group("Player")
+		player = Global.player as CharacterBody2D
 		if player == null:
 			return
 	var direction = player.global_position - boss.global_position
 	ray_cast.global_rotation = direction.angle()
 
 	if direction.length() > cast_range:
-		boss.velocity = direction * speed
+		boss.velocity = direction * approach_damping
 		return
 
 	if boss.should_transition_phase():
