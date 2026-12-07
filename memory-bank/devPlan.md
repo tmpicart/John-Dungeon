@@ -16,7 +16,7 @@ Quality audit — whole codebase, one segment at a time (audit → plan → fix 
 |---|---|---|---|
 | F-2 | S | Archer whiff-flip decision | Enable or keep OFF the archer whiff-repositioning default; awaits a dedicated archer look — F-1 closed with no archer read |
 | F-3 | L | Straight-launch reflect | Alternative to the aim-locked arcing reflect; revisit the aim-controller decision here |
-| F-4 | S | Hit feedback pass | On-hit flash duration/timeout up across the board; hit-stop/frame-freeze tuning; damage-scaled shake down, time-freeze up |
+| F-4 | S | Hit feedback pass | On-hit flash duration/timeout up across the board; hit-stop/frame-freeze tuning; damage-scaled shake down, time-freeze up; camera_2d.gd:43 frame_freeze scales Engine.time_scale linearly — the dmg*2 death call is 1.0× (no freeze) at 1 damage and a 2× speed-up for a 2-damage death; the freeze curve is decided here (QA-6) |
 | F-5 | M | Stun collision-off | Stunned enemies drop attack hitbox + body collision — they stop eating projectiles and the player phases through (anti-crowding) |
 | F-6 | S | Flail skeleton scale | Scale back down (early-development enlargement) |
 | F-7 | M | Knockback | Enemy knockback via the knockback-ready damage signature; player knockback evaluation |
@@ -79,5 +79,5 @@ Variants = new/modified attack + additional effects (S-2 when unparked) + shadin
 | B-6 | Deity | 3-phase, cosmic arena; art to be sourced — intake |
 | D-3 | Dialogue & world content | More DialogueData stages/NPCs on the shipped resource format; Sorceress boss intro (dormancy + door flow removed in R-24); Knight taunt stages (escalating per tier via PlayerProgress flags) + deity summoning beat |
 | D-5 | Ally summons | Summonable allies fighting alongside the player (faction/targeting groundwork from the state-core/enemy frameworks); likely reuses E-1's lesser-skelly sheet — pick art serving both roles |
-| D-7 | Audio | Complete sound and music design pass |
+| D-7 | Audio | Complete sound and music design pass; player walk_sfx (character.tscn:790) is an empty, unplayed footsteps slot — wire it with a stream or delete it (QA-6) |
 | D-8 | Lighting & VFX | Item glows, projectile light budget, room mood lighting (boss-key glow explored and shelved 2026-09-06) |

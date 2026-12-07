@@ -53,3 +53,5 @@ Migration complete: frameworks R-01..R-33 landed; current lead and task order: `
 - 2026-12-06 | qa | QA-3 projectiles & reflect closed: missile pass-resume countdown, arrow consume contract mirrored, glyph pure sensor, dead aim/damage APIs cut; missile/smoke/chase gates green.
 - 2026-12-06 | qa | QA-4 summon loop closed: summon telegraph state-timer, retreat null-player guard, probe nav-ready poll, dead track/offset/mask cut; gates green.
 - 2026-12-06 | qa | QA-5 doors & level scenes closed: door lock-flash tree-timer → bound timer, door-geometry/R-42 doc drift fixed; no behavior change; gates green.
+
+- 2026-12-06 | qa | QA-6 player subsystem closed: camera/death X-5 timer conversions, corpse-swing hitbox fix, gdlint 28 → 0 repo-wide clean; no behavior change; gates green.
