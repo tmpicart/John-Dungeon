@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/probe_harness.gd"
 
 ## Headless regression probe for the reworked EnemyChase behaviors. Run:
 ## Godot_v4.7.2-stable_win64.exe --headless --path . res://tests/chase_probe.tscn
@@ -30,7 +30,7 @@ const CELL_SIZE := 16
 const ROOM_COLUMNS := 16
 const ROOM_ROWS := 10
 ## Environment layer: cover bodies block aim rays and carve the mesh.
-const BLOCKER_MASK := 1 << 2
+const BLOCKER_MASK := NavBaker.EXCLUSION_MASK
 const FRAMES_TO_SETTLE := 5
 const ARCHER_SCENE := "res://entities/enemies/arcane_archer/arcane_archer.tscn"
 const SKELETON_SCENE := "res://entities/enemies/flail_skeleton/flail_skeleton.tscn"
@@ -42,9 +42,6 @@ const WALL_COLUMN := 8
 ## Corner stages live in their own file (pinned 1000-line lint cap).
 const Corners := preload("res://tests/chase_probe_corners.gd")
 
-var _failures := 0
-var _completed := false
-var _log: FileAccess
 var _floor_layer: TileMapLayer
 var _walls_layer: TileMapLayer
 var _wall_body: StaticBody2D
@@ -52,35 +49,8 @@ var _cover_body: StaticBody2D
 var _alcove_body: StaticBody2D
 var _pocket_body: StaticBody2D
 var _corner_body: StaticBody2D
-var _player: CharacterBody2D
-var _stage_actors: Array[Node] = []
 var _flush_count := 0
 var _last_safe := Vector2.INF
-
-
-func _ready() -> void:
-	var result_path := ProjectSettings.globalize_path("res://chase_probe_result.txt")
-	_log = FileAccess.open(result_path, FileAccess.WRITE)
-	_tee("chase_probe: start")
-	await _run()
-	_check(_completed, "probe reached the end of the stage list")
-	_tee("chase_probe: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
-	_log.close()
-	get_tree().quit(0 if _failures == 0 else 1)
-
-
-func _check(condition: bool, label: String) -> void:
-	if condition:
-		_tee("  ok   %s" % label)
-	else:
-		_failures += 1
-		_tee("  FAIL %s" % label)
-
-
-func _tee(line: String) -> void:
-	print(line)
-	if _log != null:
-		_log.store_line(line)
 
 
 func _run() -> void:
@@ -140,83 +110,27 @@ func _run() -> void:
 	await _stage_arrow_reaim()
 	await _teardown()
 
-	# Sealed-pocket stage: candle out, alcove walls in, fresh bake. Free the
-	# old bake artifacts BEFORE the frame gap: a same-frame rebake would find
-	# the doomed-but-still-in-tree region and recycle it, losing the fresh
-	# polygon when the deferred free lands (the map ends up region-less).
+	# Sealed-pocket stage: candle out, alcove walls in, fresh bake. The
+	# rebake's detach-now artifact removal keeps the doomed bake nodes out
+	# of the tree so the bake cannot recycle them.
 	_remove_cover()
 	_place_alcove()
-	_remove_bake_artifacts()
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	var sealed_layer: TileMapLayer = NavBaker.bake(self)
-	_check(sealed_layer != null, "rebake with sealed alcove")
-	if sealed_layer != null:
-		# Region-to-map registration syncs on a later frame than the bake;
-		# a chase query before it lands stays cached-empty. Wait until the
-		# mesh answers at the melee spawn, as the level-nav probe does.
-		var melee_spawn := Vector2(168, 120)
-		var mesh_ready := false
-		for i in 60:
-			var closest := NavigationServer2D.map_get_closest_point(
-					get_viewport().get_world_2d().navigation_map, melee_spawn)
-			if closest.distance_to(melee_spawn) <= 2.0:
-				mesh_ready = true
-				break
-			await get_tree().physics_frame
-		_check(mesh_ready, "rebaked mesh live at the melee spawn")
-		for i in FRAMES_TO_SETTLE:
-			await get_tree().physics_frame
+	if await _rebake("rebake with sealed alcove", Vector2(168, 120), FRAMES_TO_SETTLE):
 		await _stage_sealed_melee_guard()
 		if is_instance_valid(_alcove_body):
 			_alcove_body.queue_free()
 	await _teardown()
-	# NPC-pocket group: body-sized blocker pocket in, fresh bake (same
-	# free-before-frame-gap ordering as the alcove group above).
+	# NPC-pocket group: body-sized blocker pocket in, fresh bake.
 	_place_npc_pocket()
-	_remove_bake_artifacts()
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	var pocket_layer: TileMapLayer = NavBaker.bake(self)
-	_check(pocket_layer != null, "rebake with the NPC pocket")
-	if pocket_layer != null:
-		var pocket_spawn := Vector2(40, 88)
-		var pocket_mesh_ready := false
-		for i in 60:
-			var pocket_closest := NavigationServer2D.map_get_closest_point(
-					get_viewport().get_world_2d().navigation_map, pocket_spawn)
-			if pocket_closest.distance_to(pocket_spawn) <= 2.0:
-				pocket_mesh_ready = true
-				break
-			await get_tree().physics_frame
-		_check(pocket_mesh_ready, "pocket mesh live at the archer spawn")
-		for i in FRAMES_TO_SETTLE:
-			await get_tree().physics_frame
+	if await _rebake("rebake with the NPC pocket", Vector2(40, 88), FRAMES_TO_SETTLE):
 		await _stage_npc_pocket_guard()
 		if is_instance_valid(_pocket_body):
 			_pocket_body.queue_free()
-	# Corner group: L-corner block run in, fresh bake (same free-before-
-	# frame-gap ordering). Reaching the player takes two tight 90-degree
-	# turns through a 16px channel: the planned-path corner case.
+	# Corner group: L-corner block run in, fresh bake. Reaching the player
+	# takes two tight 90-degree turns through a 16px channel: the
+	# planned-path corner case.
 	_place_corner_wall()
-	_remove_bake_artifacts()
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	var corner_layer: TileMapLayer = NavBaker.bake(self)
-	_check(corner_layer != null, "rebake with the corner wall")
-	if corner_layer != null:
-		var corner_spawn := Vector2(56, 88)
-		var corner_mesh_ready := false
-		for i in 60:
-			var corner_closest := NavigationServer2D.map_get_closest_point(
-					get_viewport().get_world_2d().navigation_map, corner_spawn)
-			if corner_closest.distance_to(corner_spawn) <= 2.0:
-				corner_mesh_ready = true
-				break
-			await get_tree().physics_frame
-		_check(corner_mesh_ready, "corner mesh live at the archer spawn")
-		for i in FRAMES_TO_SETTLE:
-			await get_tree().physics_frame
+	if await _rebake("rebake with the corner wall", Vector2(56, 88), FRAMES_TO_SETTLE):
 		await Corners.stage_round(self)
 		await _teardown()
 		await Corners.stage_pair(self)
@@ -368,7 +282,7 @@ func _stage_ally_lane_fire() -> void:
 		clock += get_physics_process_delta_time()
 		if not attacked and _current_state(archer) is EnemyAttack:
 			attacked = true
-		for enemy_node in get_tree().get_nodes_in_group("Enemies"):
+		for enemy_node in get_tree().current_scene.get_children():
 			var script: Script = enemy_node.get_script()
 			if script != null and script.resource_path == ARROW_SCRIPT_PATH:
 				arrow_max_x = maxf(arrow_max_x, enemy_node.global_position.x)
@@ -573,7 +487,7 @@ func _stage_arrow_reaim() -> void:
 
 
 func _find_arrow() -> Node2D:
-	for node in get_tree().get_nodes_in_group("Enemies"):
+	for node in get_tree().current_scene.get_children():
 		var script: Script = node.get_script()
 		if script != null and script.resource_path == ARROW_SCRIPT_PATH:
 			return node
@@ -587,66 +501,12 @@ func _note_flush(_safe_velocity: Vector2) -> void:
 func _note_safe(safe_velocity: Vector2) -> void:
 	_last_safe = safe_velocity
 
-func _spawn_player() -> void:
-	var stub: CharacterBody2D = preload("res://tests/stub_player_body.gd").new()
-	add_child(stub)
-	stub.global_position = Vector2(200, 88)
-	_player = stub
-
-
-func _spawn_enemy(scene_path: String, spawn_position: Vector2) -> BaseEnemy:
-	var enemy: BaseEnemy = (load(scene_path) as PackedScene).instantiate()
-	add_child(enemy)
-	enemy.global_position = spawn_position
-	_stage_actors.append(enemy)
-	await get_tree().physics_frame
-	return enemy
-
-func _chase_state(enemy: BaseEnemy) -> EnemyChase:
-	var control: StateControl = enemy.get_node("State Control")
-	for state in control.states:
-		if state is EnemyChase:
-			return state
-	push_error("no EnemyChase state under %s" % enemy.name)
-	return null
-
-
-func _force_chase(enemy: BaseEnemy) -> void:
-	var chase := _chase_state(enemy)
-	if chase != null:
-		enemy.get_node("State Control").transition_to(chase)
-
-
-func _current_state(enemy: BaseEnemy) -> State:
-	var control: StateControl = enemy.get_node("State Control")
-	return control.current_state
-
-
-func _teardown() -> void:
-	for actor in _stage_actors:
-		if is_instance_valid(actor):
-			actor.queue_free()
-	_stage_actors.clear()
-	for arrow in get_tree().get_nodes_in_group("Enemies"):
-		var script: Script = arrow.get_script()
-		if script != null and script.resource_path == ARROW_SCRIPT_PATH:
-			arrow.queue_free()
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-
 
 func _clear_walls() -> void:
 	for y in ROOM_ROWS:
 		_walls_layer.erase_cell(Vector2i(WALL_COLUMN, y))
 	if is_instance_valid(_wall_body):
 		_wall_body.queue_free()
-
-
-func _remove_bake_artifacts() -> void:
-	for node_name in [NavBaker.GENERATED_LAYER_NAME, NavBaker.GENERATED_REGION_NAME]:
-		var node := get_node_or_null(NodePath(node_name))
-		if node != null:
-			node.queue_free()
 
 
 func _place_cover() -> void:
@@ -670,9 +530,9 @@ func _remove_cover() -> void:
 		_cover_body.queue_free()
 
 
-## Alcove fixture: grid-aligned 8 px unit cells ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â structurally identical to
+## Alcove fixture: grid-aligned 8 px unit cells — structurally identical to
 ## NavBaker's own tile obstruction outlines (adjacent cells, fully shared
-## edges) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â forming a pocket whose west mouth channel is 8 px wide. The
+## edges) — forming a pocket whose west mouth channel is 8 px wide. The
 ## channel is narrower than twice the bake's agent radius, so the pocket
 ## seals: the player inside is unreachable and level points on both sides
 ## of them land off-mesh, forcing the press through flip and guard.
@@ -879,7 +739,7 @@ func _place_corner_wall() -> void:
 	add_child(_corner_body)
 
 func _build_room() -> void:
-	var tile_set := _build_plain_tile_set()
+	var tile_set := _build_blocker_tile_set(CELL_SIZE)
 	_floor_layer = _make_layer("Floor", tile_set, true)
 	_walls_layer = _make_layer("Walls", tile_set, false)
 	# Ship stack: floor art never collides even though the shared synthetic
@@ -904,57 +764,3 @@ func _build_room() -> void:
 	_wall_body.position = Vector2(
 		(WALL_COLUMN + 0.5) * CELL_SIZE,
 		ROOM_ROWS * CELL_SIZE / 2.0)
-
-
-func _make_layer(layer_name: String, tile_set: TileSet, nav_enabled: bool) -> TileMapLayer:
-	var layer := TileMapLayer.new()
-	layer.name = layer_name
-	layer.tile_set = tile_set
-	layer.navigation_enabled = nav_enabled
-	add_child(layer)
-	return layer
-
-
-func _build_plain_tile_set() -> TileSet:
-	var tile_set := TileSet.new()
-	tile_set.tile_size = Vector2i(CELL_SIZE, CELL_SIZE)
-	# The bake carves Walls cells through their tile physics (the ship
-	# semantic; physics-free painted atoms are the doorway-threshold
-	# exception), so the synthetic blocker tile carries the full-cell polygon.
-	# The source must join the TileSet before tile physics are set: TileData
-	# sizes its physics layers through the owning TileSet.
-	tile_set.add_physics_layer()
-	tile_set.set_physics_layer_collision_layer(0, BLOCKER_MASK)
-	var source := TileSetAtlasSource.new()
-	var image := Image.create_empty(CELL_SIZE, CELL_SIZE, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	source.texture = ImageTexture.create_from_image(image)
-	source.texture_region_size = Vector2i(CELL_SIZE, CELL_SIZE)
-	source.create_tile(Vector2i.ZERO)
-	tile_set.add_source(source, 0)
-	var tile_data: TileData = source.get_tile_data(Vector2i.ZERO, 0)
-	tile_data.set_collision_polygons_count(0, 1)
-	tile_data.set_collision_polygon_points(0, 0, PackedVector2Array([
-		Vector2(-CELL_SIZE / 2.0, -CELL_SIZE / 2.0),
-		Vector2(-CELL_SIZE / 2.0, CELL_SIZE / 2.0),
-		Vector2(CELL_SIZE / 2.0, CELL_SIZE / 2.0),
-		Vector2(CELL_SIZE / 2.0, -CELL_SIZE / 2.0),
-	]))
-	return tile_set
-
-
-func _wait_until(predicate: Callable, budget: float) -> bool:
-	var clock := 0.0
-	while clock < budget:
-		await get_tree().physics_frame
-		clock += get_physics_process_delta_time()
-		if predicate.call():
-			return true
-	return false
-
-
-func _wait_seconds(duration: float) -> void:
-	var clock := 0.0
-	while clock < duration:
-		await get_tree().physics_frame
-		clock += get_physics_process_delta_time()

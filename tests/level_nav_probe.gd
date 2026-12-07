@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/probe_harness.gd"
 
 ## Headless regression probe for the practice range's runtime navmesh. Run:
 ## Godot_v4.7.2-stable_win64.exe --headless --path . res://tests/level_nav_probe.tscn
@@ -50,50 +50,8 @@ const CLAIM_RADIUS := 12.0
 const CLAIM_MASK := BLOCKER_MASK
 const REGION_TIMEOUT_FRAMES := 240
 const SETTLE_FRAMES := 5
-## Clearance-sized disc, a hair over the nav clearance: stricter than the
-## enemies' 5px feet discs, so a walker pass implies every body fits.
-const WALKER_RADIUS := 7.14
-const WALKER_SPEED := 42.0
-const WALKER_TIME_BUDGET := 25.0
-const WALKER_STALL_SECONDS := 1.0
-const WALKER_ARRIVAL_DISTANCE := 12.0
-const WALKER_LOG_EVERY_FRAMES := 45
 ## Reference export from the archer's EnemyChase for the drop-distance table.
 const REFERENCE_CHASE_DROP := 300.0
-
-var _failures := 0
-var _completed := false
-var _log: FileAccess
-
-
-func _ready() -> void:
-	_log = FileAccess.open("res://level_nav_probe_result.txt", FileAccess.WRITE)
-	await _run()
-	if not _completed:
-		# A script error aborts the coroutine without failing a check; a
-		# truncated run must count as an instrument failure, never a pass.
-		_check(false, "probe ran to completion (aborted mid-run)")
-	if _failures > 0:
-		_tee("LEVEL NAV PROBE: %d instrument failure(s)" % _failures)
-		_log.close()
-		get_tree().quit(1)
-	else:
-		_tee("LEVEL NAV PROBE: instrument healthy (findings above)")
-		_log.close()
-		get_tree().quit(0)
-
-
-func _tee(message: String) -> void:
-	print(message)
-	_log.store_line(message)
-
-
-func _check(condition: bool, test_name: String) -> void:
-	if condition:
-		_tee("  OK: " + test_name)
-	else:
-		_failures += 1
-		_tee("  BROKEN: " + test_name)
 
 
 func _run() -> void:
@@ -120,18 +78,9 @@ func _run() -> void:
 		return
 	for i in SETTLE_FRAMES:
 		await get_tree().physics_frame
+	_check(await _wait_nav_ready(ARCHER_SPAWN),
+			"merged mesh live on the map at the spawn point")
 	var map: RID = room.get_world_2d().navigation_map
-	# Region-to-map registration lands on a later sync frame than the region
-	# node's creation, and queries before it return an empty map. Wait until
-	# the mesh answers at the spawn point instead of a fixed frame count.
-	var mesh_ready := false
-	for i in REGION_TIMEOUT_FRAMES:
-		var closest := NavigationServer2D.map_get_closest_point(map, ARCHER_SPAWN)
-		if closest.distance_to(ARCHER_SPAWN) <= 2.0:
-			mesh_ready = true
-			break
-		await get_tree().physics_frame
-	_check(mesh_ready, "merged mesh live on the map at the spawn point")
 
 	var floor_layer := _find_layer(room, "Floor")
 	var walls_layer := _find_layer(room, "Walls")
@@ -191,13 +140,13 @@ func _run() -> void:
 	var blocker_mask_label := BLOCKER_MASK
 	_tee("")
 	_tee("== walker: spawn -> lower-west pocket, walls/props mask (%d) ==" % blocker_mask_label)
-	_check((await _walk_route(room, ARCHER_SPAWN, WEST_POCKET, BLOCKER_MASK)) == "reached",
-			"walker reaches lower-west pocket (walls/props mask)")
+	var walker_outcome := await _walk_route(room, ARCHER_SPAWN, WEST_POCKET, BLOCKER_MASK)
+	_check(walker_outcome["reached"], "walker reaches lower-west pocket (walls/props mask)")
 	var enemy_mask := CHARACTER_MASK | 2 | BLOCKER_MASK
 	_tee("")
 	_tee("== walker: spawn -> lower-west pocket, full enemy mask (%d) ==" % enemy_mask)
-	_check((await _walk_route(room, ARCHER_SPAWN, WEST_POCKET, enemy_mask)) == "reached",
-			"walker reaches lower-west pocket (full enemy mask)")
+	walker_outcome = await _walk_route(room, ARCHER_SPAWN, WEST_POCKET, enemy_mask)
+	_check(walker_outcome["reached"], "walker reaches lower-west pocket (full enemy mask)")
 
 	_tee("")
 	_tee("== west key door: production open flow ==")
@@ -408,71 +357,6 @@ func _path_length(path: PackedVector2Array) -> float:
 	for i in range(1, path.size()):
 		total += path[i - 1].distance_to(path[i])
 	return total
-
-
-func _walk_route(room: Node2D, from: Vector2, to: Vector2, mask: int) -> String:
-	var walker := CharacterBody2D.new()
-	walker.collision_layer = 0
-	walker.collision_mask = mask
-	var shape_node := CollisionShape2D.new()
-	var shape := CircleShape2D.new()
-	shape.radius = WALKER_RADIUS
-	shape_node.shape = shape
-	walker.add_child(shape_node)
-	var agent := NavigationAgent2D.new()
-	agent.path_desired_distance = NavBaker.WAYPOINT_REACH_DISTANCE
-	walker.add_child(agent)
-	room.add_child(walker)
-	walker.global_position = from
-	agent.target_position = to
-
-	var outcome := "budget-exhausted"
-	var elapsed := 0.0
-	var stalled_clock := 0.0
-	var last_distance := from.distance_to(to)
-	while elapsed < WALKER_TIME_BUDGET:
-		await get_tree().physics_frame
-		var delta := get_physics_process_delta_time()
-		elapsed += delta
-		# get_next_path_position() also drives the agent's lazy path update.
-		var next := agent.get_next_path_position()
-		var to_next := next - walker.global_position
-		if to_next.length() > 1.0:
-			walker.velocity = to_next.normalized() * WALKER_SPEED
-		else:
-			walker.velocity = Vector2.ZERO
-		walker.move_and_slide()
-
-		var distance := walker.global_position.distance_to(to)
-		if distance <= WALKER_ARRIVAL_DISTANCE:
-			outcome = "reached"
-			break
-		# The stall gate arms only on contact plus no progress: a real snag is
-		# a body pressed against geometry and not moving, not a slow phase.
-		if last_distance - distance > 0.05:
-			stalled_clock = 0.0
-		elif walker.get_slide_collision_count() > 0:
-			stalled_clock += delta
-			if stalled_clock >= WALKER_STALL_SECONDS:
-				outcome = "stalled-on-contact"
-				break
-		else:
-			stalled_clock = 0.0
-		last_distance = distance
-		if Engine.get_physics_frames() % WALKER_LOG_EVERY_FRAMES == 0:
-			_tee("    t=%.2f pos=%s steer=%s idx=%d/%d fin=%s contacts=%d" % [
-				elapsed, walker.global_position, next,
-				agent.get_current_navigation_path_index(),
-				agent.get_current_navigation_path().size(),
-				agent.is_navigation_finished(),
-				walker.get_slide_collision_count()])
-
-	_tee("  mask %d: %s after %.2fs at %s (%.1f px short)" % [
-		mask, outcome, elapsed, walker.global_position,
-		walker.global_position.distance_to(to)])
-	walker.queue_free()
-	await get_tree().physics_frame
-	return outcome
 
 
 ## Every opening audited on the live map: per-mouth cell windows, each door's

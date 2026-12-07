@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/probe_harness.gd"
 
 ## Headless regression probe for the green slime's contact damage. Run:
 ## Godot_v4.7.2-stable_win64.exe --headless --path . res://tests/slime_contact_probe.tscn
@@ -17,20 +17,7 @@ const FRAMES_TO_SETTLE := 5
 ## so the overlap is pure hitbox/hurtbox reach at grinding range.
 const CONTACT_OFFSET_X := 9.5
 
-var _failures := 0
-var _log: FileAccess
-var _player: CharacterBody2D
 var _slime: BaseEnemy
-
-
-func _ready() -> void:
-	var result_path := ProjectSettings.globalize_path("res://slime_contact_probe_result.txt")
-	_log = FileAccess.open(result_path, FileAccess.WRITE)
-	_tee("slime_contact_probe: start")
-	await _run()
-	_tee("slime_contact_probe: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
-	_log.close()
-	get_tree().quit(0 if _failures == 0 else 1)
 
 
 func _run() -> void:
@@ -77,13 +64,7 @@ func _run() -> void:
 	_slime.queue_free()
 	_player.queue_free()
 	await get_tree().physics_frame
-
-
-func _wait_seconds(duration: float) -> void:
-	var clock := 0.0
-	while clock < duration:
-		await get_tree().physics_frame
-		clock += get_physics_process_delta_time()
+	_completed = true
 
 
 func _tee_trace(clock: float) -> void:
@@ -102,16 +83,3 @@ func _tee_trace(clock: float) -> void:
 		str(contact._hittable_hurtbox() != null), hits.size(),
 		contact.get_overlapping_areas().size(),
 		_player.global_position, _slime.global_position])
-
-
-func _check(condition: bool, label: String) -> void:
-	if condition:
-		_tee("  ok   %s" % label)
-	else:
-		_failures += 1
-		_tee("  FAIL %s" % label)
-
-
-func _tee(line: String) -> void:
-	print(line)
-	_log.store_line(line)

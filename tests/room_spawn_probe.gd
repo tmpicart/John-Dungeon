@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/probe_harness.gd"
 
 ## Real-room spawn-gate diagnostic: parks the necromancer along the north
 ## wall of levels/test_room.tscn and evaluates every volley muzzle gate
@@ -25,7 +25,6 @@ const PARK_XS: Array[float] = [72.0, 104.0, 136.0, 144.0, 152.0, 168.0, 200.0]
 const STUB_AT := Vector2(120.0, 200.0)
 const SURVIVAL_FRAMES := 5
 
-var _log: FileAccess
 var _necro: Node2D
 var _attack_state: EnemyAttack
 var _stub: CharacterBody2D
@@ -43,12 +42,6 @@ func _ready() -> void:
 	_tee("room_spawn_probe: done")
 	_log.close()
 	get_tree().quit(0)
-
-
-func _tee(line: String) -> void:
-	print(line)
-	if _log != null:
-		_log.store_line(line)
 
 
 func _run() -> void:
@@ -127,12 +120,13 @@ func _sweep(context: String) -> void:
 
 
 ## Spawns one volley through the attack state and returns the newly added
-## Enemies-group members (the probe reuses the group as its spawn ledger).
+## current_scene children (the probe diffs the scene children as its spawn
+## ledger).
 func _fire_and_count() -> Array:
-	var before := get_tree().get_nodes_in_group("Enemies")
+	var before := get_tree().current_scene.get_children()
 	_attack_state._spawn_projectiles()
 	var added: Array = []
-	for node in get_tree().get_nodes_in_group("Enemies"):
+	for node in get_tree().current_scene.get_children():
 		if not before.has(node):
 			added.append(node)
 	return added

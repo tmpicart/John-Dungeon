@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/probe_harness.gd"
 
 ## Headless probe for the NavBaker runtime navmesh. Run:
 ## Godot_v4.7.2-stable_win64.exe --headless --path . res://tests/nav_probe.tscn
@@ -18,74 +18,24 @@ const GOAL_CELL := Vector2i(7, 3)
 ## 64 cells minus 6 wall, 1 obstacle, 1 prop footprint.
 const EXPECTED_COVERAGE := 56
 const FRAMES_TO_SETTLE := 5
-## Region-to-map registration lands on a later sync frame than the region
-## node's creation; queries before it see an empty map (level_nav_probe
-## guards the same race). Cap for the mesh-readiness poll below.
-const REGION_TIMEOUT_FRAMES := 240
-## Walker stage: an archer-like follower (the inscribed disc of its capsule)
-## driven with the states' steering — get_next_path_position() every physics
-## frame at NavBaker.WAYPOINT_REACH_DISTANCE — through physical blocker bodies.
-const WALKER_RADIUS := 7.14
-const WALKER_SPEED := 42.0
-const WALKER_TIME_BUDGET := 12.0
-const WALKER_STALL_SECONDS := 1.0
-const WALKER_ARRIVAL_DISTANCE := 12.0
 ## Physics layer of the walker-stage blocker bodies: the Environment bit of
 ## NavBaker's exclusion mask.
 const BLOCKER_MASK := NavBaker.EXCLUSION_MASK
 
-var _failures := 0
-var _completed := false
-var _log: FileAccess
 var _floor_layer: TileMapLayer
 var _walls_layer: TileMapLayer
 var _obstacles_layer: TileMapLayer
 
 
-func _ready() -> void:
-	_log = FileAccess.open("res://nav_probe_result.txt", FileAccess.WRITE)
-	await _run()
-	if not _completed:
-		# A script error aborts the coroutine without failing a check; a
-		# truncated run must count as a failure, never a pass.
-		_check(false, "probe ran to completion (aborted mid-run)")
-	if _failures > 0:
-		_tee("NAV PROBE FAILED: %d failure(s)" % _failures)
-		_log.close()
-		get_tree().quit(1)
-	else:
-		_tee("NAV PROBE PASSED")
-		_log.close()
-		get_tree().quit(0)
-
-
-func _tee(message: String) -> void:
-	print(message)
-	_log.store_line(message)
-
-
-func _check(condition: bool, test_name: String) -> void:
-	if condition:
-		_tee("  PASS: " + test_name)
-	else:
-		_failures += 1
-		_tee("  FAIL: " + test_name)
-
-
 func _run() -> void:
 	_build_room()
-
-	# Two physics frames flush the freshly added bodies into the space before
-	# NavBaker's exclusion probes query it — the load-time convention too.
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	var nav_layer := NavBaker.bake(self)
-	_check(nav_layer != null, "bake produced the GeneratedNav layer")
-	if nav_layer == null:
+	var start := _floor_layer.map_to_local(START_CELL)
+	if not await _rebake("bake produced the GeneratedNav layer", start):
 		return
 
 	for i in FRAMES_TO_SETTLE:
 		await get_tree().physics_frame
+	var nav_layer: TileMapLayer = get_node_or_null(NodePath(NavBaker.GENERATED_LAYER_NAME))
 	_check(_floor_layer.navigation_enabled == false, "floor art layer nav disabled")
 	_check(nav_layer.navigation_enabled == false, "generated layer kept as visualization only")
 	_check(nav_layer.visible and nav_layer.modulate.a == 0.0, "hidden via modulate, not visibility")
@@ -106,22 +56,7 @@ func _run() -> void:
 		_check(poly != null and poly.agent_radius == 0.0,
 				"polygon bakes at radius 0 (clearance authored per outline)")
 
-	# Region-to-map registration lands on a later sync frame than the region
-	# node's creation; queries before it return an empty map (level_nav_probe
-	# guards the same race). Poll until the mesh answers at the start cell
-	# instead of trusting a fixed frame count.
 	var map: RID = get_viewport().get_world_2d().navigation_map
-	var start: Vector2 = _floor_layer.map_to_local(START_CELL)
-	var mesh_ready := false
-	for i in REGION_TIMEOUT_FRAMES:
-		var closest := NavigationServer2D.map_get_closest_point(map, start)
-		if closest.distance_to(start) <= 2.0:
-			mesh_ready = true
-			break
-		await get_tree().physics_frame
-	_check(mesh_ready, "merged mesh live at the start cell")
-	if not mesh_ready:
-		return
 
 	# NavigationAgent2D extends Node, not Node2D: it paths from its parent's
 	# transform, so the start position lives on a holder node.
@@ -167,15 +102,17 @@ func _run() -> void:
 			"prop carves at its footprint: %.1f px clearance (want 10 +/- slack)" % clearance)
 
 	_spawn_blocker_bodies()
-	var walker_result: Dictionary = await _walk_the_route()
+	var walker_result: Dictionary = await _walk_route(self, start,
+			_floor_layer.map_to_local(GOAL_CELL), BLOCKER_MASK, 12.0,
+			_in_blocked_cell)
 	_check(walker_result["reached"], "walker reached the goal around the wall")
 	_check(not walker_result["stalled"], "walker never stalled for over a second")
-	_check(not walker_result["left_walkable"], "walker body stayed out of blocked cells")
+	_check(not walker_result["aborted"], "walker body stayed out of blocked cells")
 	_completed = true
 
 
 func _build_room() -> void:
-	var tile_set := _build_plain_tile_set()
+	var tile_set := _build_blocker_tile_set(CELL_SIZE)
 	_floor_layer = _make_layer("Floor", tile_set, true)
 	_walls_layer = _make_layer("Walls", tile_set, false)
 	_obstacles_layer = _make_layer("Obstacles", tile_set, false)
@@ -199,44 +136,6 @@ func _build_room() -> void:
 	body.add_child(shape_node)
 	add_child(body)
 	body.position = _floor_layer.map_to_local(PROP_CELL)
-
-
-func _make_layer(layer_name: String, tile_set: TileSet, nav_enabled: bool) -> TileMapLayer:
-	var layer := TileMapLayer.new()
-	layer.name = layer_name
-	layer.tile_set = tile_set
-	layer.navigation_enabled = nav_enabled
-	add_child(layer)
-	return layer
-
-
-func _build_plain_tile_set() -> TileSet:
-	var tile_set := TileSet.new()
-	tile_set.tile_size = Vector2i(CELL_SIZE, CELL_SIZE)
-	# The bake carves Walls/Obstacles cells through their tile physics (the
-	# ship semantic; physics-free painted atoms are the doorway-threshold
-	# exception), so the synthetic blocker tile carries the full-cell polygon.
-	tile_set.add_physics_layer()
-	tile_set.set_physics_layer_collision_layer(0, BLOCKER_MASK)
-	var source := TileSetAtlasSource.new()
-	var image := Image.create_empty(CELL_SIZE, CELL_SIZE, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	source.texture = ImageTexture.create_from_image(image)
-	source.texture_region_size = Vector2i(CELL_SIZE, CELL_SIZE)
-	source.create_tile(Vector2i.ZERO)
-	# The source must join the TileSet before tile physics are set: TileData
-	# sizes its physics layers through the owning TileSet (setting them on an
-	# unbound source errors with physics.size() = 0).
-	tile_set.add_source(source, 0)
-	var tile_data: TileData = source.get_tile_data(Vector2i.ZERO, 0)
-	tile_data.set_collision_polygons_count(0, 1)
-	tile_data.set_collision_polygon_points(0, 0, PackedVector2Array([
-		Vector2(-CELL_SIZE / 2.0, -CELL_SIZE / 2.0),
-		Vector2(-CELL_SIZE / 2.0, CELL_SIZE / 2.0),
-		Vector2(CELL_SIZE / 2.0, CELL_SIZE / 2.0),
-		Vector2(CELL_SIZE / 2.0, -CELL_SIZE / 2.0),
-	]))
-	return tile_set
 
 
 func _path_avoids_blocked_cells(path: PackedVector2Array) -> bool:
@@ -271,73 +170,6 @@ func _spawn_blocker_bodies() -> void:
 		body.add_child(shape_node)
 		add_child(body)
 		body.position = _floor_layer.map_to_local(cell)
-
-
-## Drives a capsule-sized disc from the start cell to the goal with the same
-## steering the enemy states use: get_next_path_position() every physics frame
-## (lazy path update) at WAYPOINT_REACH_DISTANCE. Breaks early on arrival, a
-## stall (snag), or leaving walkable space.
-func _walk_the_route() -> Dictionary:
-	var walker := CharacterBody2D.new()
-	walker.collision_layer = 0
-	walker.collision_mask = BLOCKER_MASK
-	var shape_node := CollisionShape2D.new()
-	var shape := CircleShape2D.new()
-	shape.radius = WALKER_RADIUS
-	shape_node.shape = shape
-	walker.add_child(shape_node)
-	var agent := NavigationAgent2D.new()
-	agent.path_desired_distance = NavBaker.WAYPOINT_REACH_DISTANCE
-	walker.add_child(agent)
-	var goal: Vector2 = _floor_layer.map_to_local(GOAL_CELL)
-	agent.target_position = goal
-	walker.position = _floor_layer.map_to_local(START_CELL)
-	add_child(walker)
-
-	var result := {"reached": false, "stalled": false, "left_walkable": false}
-	var elapsed := 0.0
-	var stalled_clock := 0.0
-	var last_distance := walker.global_position.distance_to(goal)
-	while elapsed < WALKER_TIME_BUDGET:
-		await get_tree().physics_frame
-		var delta := get_physics_process_delta_time()
-		elapsed += delta
-		# get_next_path_position() also drives the agent's lazy path update.
-		var next := agent.get_next_path_position()
-		if Engine.get_physics_frames() % 30 == 0:
-			_tee("    t=%.2f pos=%s steer=%s idx=%d/%d fin=%s vel=%s contacts=%d" % [
-				elapsed, walker.global_position, next,
-				agent.get_current_navigation_path_index(),
-				agent.get_current_navigation_path().size(),
-				agent.is_navigation_finished(), walker.velocity,
-				walker.get_slide_collision_count()])
-		var to_next := next - walker.global_position
-		if to_next.length() > 1.0:
-			walker.velocity = to_next.normalized() * WALKER_SPEED
-		else:
-			walker.velocity = Vector2.ZERO
-		walker.move_and_slide()
-
-		var distance := walker.global_position.distance_to(goal)
-		if distance <= WALKER_ARRIVAL_DISTANCE:
-			result["reached"] = true
-			break
-		# The stall gate arms only on contact plus no progress: a real snag is
-		# a body pressed against geometry and not moving, not a slow phase.
-		if last_distance - distance > 0.05:
-			stalled_clock = 0.0
-		elif walker.get_slide_collision_count() > 0:
-			stalled_clock += delta
-			if stalled_clock >= WALKER_STALL_SECONDS:
-				result["stalled"] = true
-				break
-		else:
-			stalled_clock = 0.0
-		last_distance = distance
-		if _in_blocked_cell(walker.global_position):
-			result["left_walkable"] = true
-			break
-	return result
 
 
 func _blocked_cells() -> Array[Vector2i]:

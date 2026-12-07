@@ -188,25 +188,25 @@ func _stage_door_open() -> void:
 	if door_link == null:
 		return
 	_door._on_interact()
-	var armed := await _wait_until(
+	var armed: bool = await probe._wait_until(
 			func() -> bool: return door_link.enabled, 2.0)
 	probe._check(armed, "interact armed the passage link")
 	var route_open := false
 	if armed:
-		route_open = await _wait_until(
+		route_open = await probe._wait_until(
 				func() -> bool: return _server_route_crosses(), 1.0)
 	probe._check(route_open, "server route crosses the open doorway")
 	# Pull the player beyond swing range: with it 15px past the door the
 	# range gate correctly fires at the mouth, so commitment has to be
 	# measured against a target worth walking to.
 	probe._player.global_position = Vector2(200, 88)
-	var crossed := await _wait_until(
+	var crossed: bool = await probe._wait_until(
 			func() -> bool:
 				return skeleton.global_position.x > DOORWAY_PASS_X,
 			8.0)
 	probe._check(crossed, "chaser crossed the open doorway")
 	if crossed:
-		var swung := await _wait_until(
+		var swung: bool = await probe._wait_until(
 				func() -> bool:
 					return probe._current_state(skeleton) is EnemyAttack,
 				6.0)
@@ -249,7 +249,7 @@ func _stage_ship_threshold() -> void:
 		return
 	probe._check(not _server_route_crosses(), "closed door seals the ship threshold")
 	_door._on_interact()
-	var opened := await _wait_until(
+	var opened: bool = await probe._wait_until(
 			func() -> bool: return _server_route_crosses(), 2.0)
 	probe._check(opened, "opened ship door reconnects the route")
 	if not opened:
@@ -257,7 +257,7 @@ func _stage_ship_threshold() -> void:
 	var skeleton: BaseEnemy = await probe._spawn_enemy(
 			probe.SKELETON_SCENE, Vector2(56, 88))
 	probe._force_chase(skeleton)
-	var crossed := await _wait_until(
+	var crossed: bool = await probe._wait_until(
 			func() -> bool:
 				return skeleton.global_position.x > DOORWAY_PASS_X,
 			8.0)
@@ -301,24 +301,7 @@ func _place_door() -> void:
 ## Free-before-frame-gap rebake (the main probe's ordering discipline),
 ## then wait until the mesh answers at the west spawn.
 func _rebake(label: String) -> bool:
-	probe._remove_bake_artifacts()
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	var nav_layer: TileMapLayer = NavBaker.bake(probe)
-	probe._check(nav_layer != null, label)
-	if nav_layer == null:
-		return false
-	var spawn := Vector2(56, 88)
-	for i in 60:
-		var closest := NavigationServer2D.map_get_closest_point(
-				get_viewport().get_world_2d().navigation_map, spawn)
-		if closest.distance_to(spawn) <= 2.0:
-			for j in probe.FRAMES_TO_SETTLE:
-				await get_tree().physics_frame
-			return true
-		await get_tree().physics_frame
-	probe._check(false, "doorway mesh live at the west spawn")
-	return false
+	return await probe._rebake(label, Vector2(56, 88), probe.FRAMES_TO_SETTLE)
 
 
 func _cleanup() -> void:
@@ -337,13 +320,3 @@ func _server_route_crosses() -> bool:
 	return server_path.size() >= 2 \
 			and server_path[0].x < DOOR_PLANE_X \
 			and server_path[server_path.size() - 1].x > DOOR_PLANE_X
-
-
-func _wait_until(predicate: Callable, budget: float) -> bool:
-	var clock := 0.0
-	while clock < budget:
-		await get_tree().physics_frame
-		clock += get_physics_process_delta_time()
-		if predicate.call():
-			return true
-	return false

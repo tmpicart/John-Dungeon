@@ -15,7 +15,7 @@ const POCKET_ATTACK_RANGE := 180.0
 
 
 ## Solo rounding regression: early waypoint switching cuts the corner
-## chord inside the bake margin and the body grinds the tile apex â€” the
+## chord inside the bake margin and the body grinds the tile apex — the
 ## playtest "catches on obstacle blocks". The run must hold the corridor
 ## line past both apices, never stall, and reach the attack gate.
 static func stage_round(probe) -> void:

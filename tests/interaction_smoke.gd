@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/probe_harness.gd"
 
 ## Headless smoke test for the interaction framework. Run:
 ## Godot_v4.7.2-stable_win64.exe --headless --path . res://tests/interaction_smoke.tscn
@@ -6,36 +6,13 @@ extends Node
 
 const TierOneTable: LootTable = preload("res://systems/loot/loot_table_tier_1.tres")
 const AreaScene: PackedScene = preload("res://systems/interaction/interactable.tscn")
+const PickupScene: PackedScene = preload("res://entities/interactables/pickups/pickup.tscn")
+const CoinScene: PackedScene = preload("res://entities/interactables/pickups/coin.tscn")
+const PotionScene: PackedScene = preload("res://entities/interactables/pickups/potion.tscn")
+const StubPlayerScript: Script = preload("res://tests/stub_player.gd")
+const DialogBoxScene: PackedScene = preload("res://systems/dialogue/npc_dialog.tscn")
 
-var _failures := 0
 var _signal_fired := false
-var _log: FileAccess
-
-
-func _ready() -> void:
-	_log = FileAccess.open("res://smoke_result.txt", FileAccess.WRITE)
-	await _run()
-	if _failures > 0:
-		_tee("SMOKE TEST FAILED: %d failure(s)" % _failures)
-		_log.close()
-		get_tree().quit(1)
-	else:
-		_tee("SMOKE TEST PASSED")
-		_log.close()
-		get_tree().quit(0)
-
-
-func _tee(message: String) -> void:
-	print(message)
-	_log.store_line(message)
-
-
-func _check(condition: bool, test_name: String) -> void:
-	if condition:
-		_tee("  PASS: " + test_name)
-	else:
-		_failures += 1
-		_tee("  FAIL: " + test_name)
 
 
 func _make_area(prompt_text: String, offset: Vector2) -> Interactable:
@@ -100,7 +77,7 @@ func _run() -> void:
 	_check(not manager._active_areas.has(coin_area), "auto_pickup never registers a prompt")
 
 	# Universal Pickup defaults and prompt centering math.
-	var drop: Pickup = preload("res://entities/interactables/pickups/pickup.tscn").instantiate()
+	var drop: Pickup = PickupScene.instantiate()
 	_check(drop.auto_pickup and drop.one_shot, "pickup defaults to auto + one-shot")
 	drop.free()
 	var near_screen: Vector2 = _to_screen(manager, near.global_position)
@@ -130,7 +107,7 @@ func _run() -> void:
 	# With visible art the anchor floats above the OPAQUE pixels (sheets
 	# carry transparent headroom), regardless of parent scale/rotation.
 	var art := Sprite2D.new()
-	var image := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	var image := Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)
 	image.fill(Color(0, 0, 0, 0))
 	image.fill_rect(Rect2i(1, 2, 2, 2), Color.WHITE)
 	art.texture = ImageTexture.create_from_image(image)
@@ -177,7 +154,7 @@ func _run() -> void:
 	# opaque rect is frame-relative, so a frame-1 sprite anchors above its
 	# own art rather than being pushed right by earlier frames' columns.
 	art.free()
-	var sheet := Image.create(8, 4, false, Image.FORMAT_RGBA8)
+	var sheet := Image.create_empty(8, 4, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color(0, 0, 0, 0))
 	sheet.fill_rect(Rect2i(0, 2, 2, 2), Color.WHITE)
 	sheet.fill_rect(Rect2i(5, 2, 2, 2), Color.WHITE)
@@ -204,7 +181,6 @@ func _run() -> void:
 	_check(manager._best_area == near, "selection restored after scaled area")
 
 	# Ejection gates collection until the item settles.
-	var CoinScene: PackedScene = preload("res://entities/interactables/pickups/coin.tscn")
 	var flier: PickupItem = CoinScene.instantiate()
 	flier.position = Vector2(200, 0)
 	add_child(flier)
@@ -218,7 +194,7 @@ func _run() -> void:
 	var waited := 0.0
 	var rose := false
 	while not settle_flag.ok and waited < 5.0:
-		await get_tree().create_timer(0.1).timeout
+		await _wait_seconds(0.1)
 		waited += 0.1
 		if flier._sprite.position.y < flier._sprite_base_y:
 			rose = true
@@ -227,7 +203,7 @@ func _run() -> void:
 	_check(not flier.interaction_area.enabled, "collection stays gated during the pickup delay")
 	var enable_wait := 0.0
 	while not flier.interaction_area.enabled and enable_wait < 2.0:
-		await get_tree().create_timer(0.1).timeout
+		await _wait_seconds(0.1)
 		enable_wait += 0.1
 	_check(flier.interaction_area.enabled, "collection re-enables after the pickup delay")
 	_check(flier.z_index == 0, "settled items return to the world tier")
@@ -243,7 +219,7 @@ func _run() -> void:
 	var table: LootTable = LootTable.new()
 	table.entries = [
 		CoinScene,
-		preload("res://entities/interactables/pickups/potion.tscn"),
+		PotionScene,
 	]
 	var rolled := table.roll(7)
 	var total := 0
@@ -265,7 +241,7 @@ func _run() -> void:
 
 	# Dialogue: stage selection prefers unlocked one-shots, consumes them
 	# once, falls back to the greeting, and pairs the modal freeze.
-	var stub: Node2D = preload("res://tests/stub_player.gd").new()
+	var stub: Node2D = StubPlayerScript.new()
 	var prog := PlayerProgress.new()
 	stub.progress = prog
 	stub.add_child(prog)
@@ -287,7 +263,7 @@ func _run() -> void:
 	convo.stages = [intro, unlockable]
 	convo.greeting = greet
 
-	var box: CanvasLayer = preload("res://systems/dialogue/npc_dialog.tscn").instantiate()
+	var box: CanvasLayer = DialogBoxScene.instantiate()
 	add_child(box)
 	var finished_count := [0]
 	box.finished.connect(func() -> void: finished_count[0] += 1)
@@ -296,7 +272,7 @@ func _run() -> void:
 	_check(stub.locked and manager._locked, "opening dialogue freezes player + interaction")
 	_check(box._pages[0] == "intro line", "unlocked one-shot stage is selected first")
 	_check(box._text.visible_characters == 0, "typing starts hidden")
-	await get_tree().create_timer(0.15).timeout
+	await _wait_seconds(0.15)
 	var partial: int = box._text.visible_characters
 	_check(partial > 0 and partial < box._text.get_total_character_count(),
 			"characters reveal progressively while typing")
@@ -358,6 +334,7 @@ func _run() -> void:
 	Global.player = saved_player
 	box.free()
 	stub.free()
+	_completed = true
 
 
 func _to_screen(manager: Node2D, world_pos: Vector2) -> Vector2:

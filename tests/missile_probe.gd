@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/probe_harness.gd"
 
 ## Headless regression probe for the hybrid-routing magic missile. Run:
 ## Godot_v4.7.2-stable_win64.exe --headless --path . res://tests/missile_probe.tscn
@@ -33,6 +33,8 @@ const CELL_SIZE := 16
 const ROOM_COLUMNS := 16
 const ROOM_ROWS := 10
 const FRAMES_TO_SETTLE := 3
+## Environment layer: the wall column and stage blocks.
+const BLOCKER_MASK := NavBaker.EXCLUSION_MASK
 const MISSILE_SCENE := "res://entities/projectiles/magic_missile.tscn"
 const ARROW_SCENE := "res://entities/projectiles/arcane_arrow.tscn"
 const STUB_SCRIPT := "res://tests/stub_player_body.gd"
@@ -92,36 +94,8 @@ const CONE_TRICK_MISSILE_AT := Vector2(9.25, 3.375)
 const CONE_TRICK_SLAB := Vector2(13.0, 3.0)
 const CONE_TRICK_ENEMY_AT := Vector2(15.5, 8.0)
 
-var _failures := 0
-var _completed := false
-var _log: FileAccess
 var _floor_layer: TileMapLayer
 var _walls_layer: TileMapLayer
-
-
-func _ready() -> void:
-	var result_path := ProjectSettings.globalize_path("res://missile_probe_result.txt")
-	_log = FileAccess.open(result_path, FileAccess.WRITE)
-	_tee("missile_probe: start")
-	await _run()
-	_check(_completed, "probe reached the end of the stage list")
-	_tee("missile_probe: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
-	_log.close()
-	get_tree().quit(0 if _failures == 0 else 1)
-
-
-func _check(condition: bool, label: String) -> void:
-	if condition:
-		_tee("  ok   %s" % label)
-	else:
-		_failures += 1
-		_tee("  FAIL %s" % label)
-
-
-func _tee(line: String) -> void:
-	print(line)
-	if _log != null:
-		_log.store_line(line)
 
 
 func _run() -> void:
@@ -365,24 +339,25 @@ func _stage_wide_exit_gate() -> void:
 	var missile := _spawn_missile(GATE_MISSILE_AT)
 	var block := _make_block(GATE_BLOCK_CENTER, Vector2i(2, 1))
 	await get_tree().physics_frame
-	_check(missile.call("_line_to_player_clear"),
+	_check(missile._line_to_player_clear(),
 			"tangent corner: center ray reads clear")
-	_check(not missile.call("_lane_clear_wide"),
+	_check(not missile._lane_clear_wide(),
 			"tangent corner: wide exit lane reads blocked")
 	block.queue_free()
 	await get_tree().physics_frame
-	_check(missile.call("_lane_clear_wide"),
+	_check(missile._lane_clear_wide(),
 			"no corner: every exit lane reads clear")
 	missile.queue_free()
 	await _clear_stage_actors(stub)
 
 
 ## Spawns one volley through the attack state and returns the newly added
-## Enemies-group members (the probe reuses the group as its spawn ledger).
+## current_scene children (the probe diffs the scene children as its spawn
+## ledger).
 func _fire_and_diff(attack_state: EnemyAttack) -> Array:
-	var before := get_tree().get_nodes_in_group("Enemies")
+	var before := get_tree().current_scene.get_children()
 	attack_state._spawn_projectiles()
-	return get_tree().get_nodes_in_group("Enemies").filter(
+	return get_tree().current_scene.get_children().filter(
 			func(node: Node) -> bool: return not before.has(node))
 
 
@@ -468,7 +443,6 @@ func _fire_and_free(attack_state: EnemyAttack) -> void:
 ## invalid target would push it into the stub's missing aim API).
 func _spawn_reflect_target(at: Vector2) -> Node2D:
 	var enemy := Node2D.new()
-	enemy.add_to_group("Enemies")
 	var body := StaticBody2D.new()
 	body.collision_layer = 1 << 1
 	body.collision_mask = 0
@@ -806,7 +780,7 @@ func _stage_cone_around_cover() -> void:
 ## `cells` spans the rectangle, mirroring the wall column's body.
 func _make_block(center: Vector2, cells: Vector2i) -> StaticBody2D:
 	var block := StaticBody2D.new()
-	block.collision_layer = 1 << 2
+	block.collision_layer = BLOCKER_MASK
 	block.collision_mask = 0
 	var shape_node := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
@@ -822,7 +796,7 @@ func _make_block(center: Vector2, cells: Vector2i) -> StaticBody2D:
 ## room tileset's jamb atoms.
 func _make_jamb(center: Vector2) -> StaticBody2D:
 	var jamb := StaticBody2D.new()
-	jamb.collision_layer = 1 << 2
+	jamb.collision_layer = BLOCKER_MASK
 	jamb.collision_mask = 0
 	var shape_node := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
@@ -858,10 +832,10 @@ func _fly(missile: Node2D, stub: Node2D, budget: float,
 			}
 		last_pos = missile.global_position
 		if frame % 15 == 0:
-			var points: PackedVector2Array = missile.get("_route_points")
+			var points: PackedVector2Array = missile._route_points
 			samples.append("t=%.1f (%.0f,%.0f) r=%s i=%s p=%s" % [clock,
 					missile.global_position.x, missile.global_position.y,
-					str(missile.get("_routing")), str(missile.get("_route_index")),
+					str(missile._routing), str(missile._route_index),
 					str(points)])
 		min_distance = minf(min_distance,
 				missile.global_position.distance_to(stub.global_position))
@@ -888,7 +862,7 @@ func _drift(clock: float, stub: Node2D) -> void:
 
 
 func _build_room() -> void:
-	var tile_set := _build_plain_tile_set()
+	var tile_set := _build_blocker_tile_set(CELL_SIZE)
 	_floor_layer = _make_layer("Floor", tile_set, true)
 	_walls_layer = _make_layer("Walls", tile_set, false)
 	# Ship stack: floor art never collides even though the shared synthetic
@@ -897,43 +871,6 @@ func _build_room() -> void:
 	for x in ROOM_COLUMNS:
 		for y in ROOM_ROWS:
 			_floor_layer.set_cell(Vector2i(x, y), 0, Vector2i.ZERO)
-
-
-func _make_layer(layer_name: String, tile_set: TileSet, nav_enabled: bool) -> TileMapLayer:
-	var layer := TileMapLayer.new()
-	layer.name = layer_name
-	layer.tile_set = tile_set
-	layer.navigation_enabled = nav_enabled
-	add_child(layer)
-	return layer
-
-
-func _build_plain_tile_set() -> TileSet:
-	var tile_set := TileSet.new()
-	tile_set.tile_size = Vector2i(CELL_SIZE, CELL_SIZE)
-	# The bake carves Walls cells through their tile physics (the ship
-	# semantic; physics-free painted atoms are the doorway-threshold
-	# exception), so the synthetic blocker tile carries the full-cell polygon.
-	# The source must join the TileSet before tile physics are set: TileData
-	# sizes its physics layers through the owning TileSet.
-	tile_set.add_physics_layer()
-	tile_set.set_physics_layer_collision_layer(0, 1 << 2)
-	var source := TileSetAtlasSource.new()
-	var image := Image.create_empty(CELL_SIZE, CELL_SIZE, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	source.texture = ImageTexture.create_from_image(image)
-	source.texture_region_size = Vector2i(CELL_SIZE, CELL_SIZE)
-	source.create_tile(Vector2i.ZERO)
-	tile_set.add_source(source, 0)
-	var tile_data: TileData = source.get_tile_data(Vector2i.ZERO, 0)
-	tile_data.set_collision_polygons_count(0, 1)
-	tile_data.set_collision_polygon_points(0, 0, PackedVector2Array([
-		Vector2(-CELL_SIZE / 2.0, -CELL_SIZE / 2.0),
-		Vector2(-CELL_SIZE / 2.0, CELL_SIZE / 2.0),
-		Vector2(CELL_SIZE / 2.0, CELL_SIZE / 2.0),
-		Vector2(CELL_SIZE / 2.0, -CELL_SIZE / 2.0),
-	]))
-	return tile_set
 
 
 func _spawn_stub(at: Vector2) -> CharacterBody2D:
@@ -976,7 +913,7 @@ func _stage_build_wall() -> void:
 	for y in range(WALL_FIRST_ROW, WALL_LAST_ROW + 1):
 		_walls_layer.set_cell(Vector2i(WALL_COLUMN, y), 0, Vector2i.ZERO)
 	var wall_body := StaticBody2D.new()
-	wall_body.collision_layer = 1 << 2
+	wall_body.collision_layer = BLOCKER_MASK
 	wall_body.collision_mask = 0
 	var shape_node := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()

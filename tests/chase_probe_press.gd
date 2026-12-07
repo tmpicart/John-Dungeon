@@ -74,7 +74,7 @@ func _place_pocket() -> void:
 ## hold must survive the repath cadence with the player standing still.
 func _stage_engage_and_hold(chase: EnemyChase) -> void:
 	probe._tee("  stage: sealed press flips once, then guards without churn")
-	var engaged := await _wait_until(
+	var engaged: bool = await probe._wait_until(
 			func() -> bool: return chase._guarding, 8.0)
 	probe._check(engaged, "sealed press engages the guard hold")
 	if not engaged:
@@ -122,12 +122,12 @@ func _stage_drift_rejected(chase: EnemyChase) -> void:
 ## and the in-range gate swings the moment the route lands.
 func _stage_route_release(chase: EnemyChase, skeleton: BaseEnemy) -> void:
 	probe._tee("  stage: dissolved pocket releases the guard and commits")
-	var released := await _wait_until(
+	var released: bool = await probe._wait_until(
 			func() -> bool: return not chase._guarding, 3.0)
 	probe._check(released, "route improvement releases the guard")
 	if not released:
 		return
-	var swung := await _wait_until(
+	var swung: bool = await probe._wait_until(
 			func() -> bool:
 				return probe._current_state(skeleton) is EnemyAttack,
 			6.0)
@@ -137,23 +137,7 @@ func _stage_route_release(chase: EnemyChase, skeleton: BaseEnemy) -> void:
 ## Free-before-frame-gap rebake (the main probe's ordering discipline),
 ## then wait until the mesh answers at the skeleton spawn.
 func _rebake(label: String) -> bool:
-	probe._remove_bake_artifacts()
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	var nav_layer: TileMapLayer = NavBaker.bake(probe)
-	probe._check(nav_layer != null, label)
-	if nav_layer == null:
-		return false
-	for i in 60:
-		var closest := NavigationServer2D.map_get_closest_point(
-				get_viewport().get_world_2d().navigation_map, SKELETON_SPAWN)
-		if closest.distance_to(SKELETON_SPAWN) <= 2.0:
-			for j in probe.FRAMES_TO_SETTLE:
-				await get_tree().physics_frame
-			return true
-		await get_tree().physics_frame
-	probe._check(false, "pocket mesh live at the skeleton spawn")
-	return false
+	return await probe._rebake(label, SKELETON_SPAWN, probe.FRAMES_TO_SETTLE)
 
 
 func _open_pocket() -> void:
@@ -164,13 +148,3 @@ func _open_pocket() -> void:
 func _cleanup() -> void:
 	if is_instance_valid(_pocket_body):
 		_pocket_body.queue_free()
-
-
-func _wait_until(predicate: Callable, budget: float) -> bool:
-	var clock := 0.0
-	while clock < budget:
-		await get_tree().physics_frame
-		clock += get_physics_process_delta_time()
-		if predicate.call():
-			return true
-	return false

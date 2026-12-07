@@ -1,4 +1,4 @@
-extends Node2D
+extends "res://tests/probe_harness.gd"
 
 ## Deterministic regression: loot scattered straight into obstacle bricks
 ## must settle on free ground, never inside an occupied cell. Seeded
@@ -13,15 +13,14 @@ const MAX_SETTLE_FRAMES := 150
 const MAX_SYNC_FRAMES := 30
 
 
-func _ready() -> void:
+func _run() -> void:
 	seed(SEED_VALUE)
 	var room: Node2D = load("res://levels/test_room.tscn").instantiate()
 	add_child(room)
 	var obstacles: TileMapLayer = room.get_node("Obstacles")
 	var cells := obstacles.get_used_cells()
 	if cells.is_empty():
-		print("PROBE FAIL: no obstacle cells painted")
-		get_tree().quit(1)
+		_check(false, "no obstacle cells painted")
 		return
 	# Spawn three cells above the first brick with free air, drop straight in.
 	var spawn := Vector2i(-1, -1)
@@ -31,8 +30,7 @@ func _ready() -> void:
 			spawn = above
 			break
 	if spawn == Vector2i(-1, -1):
-		print("PROBE FAIL: no free spawn cell above bricks")
-		get_tree().quit(1)
+		_check(false, "no free spawn cell above bricks")
 		return
 	var brick := spawn + Vector2i(0, 3)
 	var spawn_pos := obstacles.to_global(Vector2(spawn) * 16.0 + Vector2(8.0, 8.0))
@@ -48,8 +46,7 @@ func _ready() -> void:
 		await get_tree().physics_frame
 		waited += 1
 	if waited >= MAX_SYNC_FRAMES:
-		print("PROBE FAIL: space never reported the brick")
-		get_tree().quit(1)
+		_check(false, "space never reported the brick")
 		return
 	for i in ITERATIONS:
 		item.global_position = spawn_pos
@@ -59,13 +56,11 @@ func _ready() -> void:
 			await get_tree().physics_frame
 			frames += 1
 		if item._flying:
-			print("PROBE FAIL: roll ", i, " never settled")
-			get_tree().quit(1)
+			_check(false, "roll %d never settled" % i)
 			return
 		var landing := obstacles.local_to_map(obstacles.to_local(item.global_position))
 		if obstacles.get_cell_source_id(landing) != -1:
-			print("PROBE FAIL: roll ", i, " settled inside cell ", landing)
-			get_tree().quit(1)
+			_check(false, "roll %d settled inside cell %s" % [i, landing])
 			return
-	print("PROBE PASS: all ", ITERATIONS, " scattered rolls settled on free ground")
-	get_tree().quit(0)
+	_check(true, "all %d scattered rolls settled on free ground" % ITERATIONS)
+	_completed = true

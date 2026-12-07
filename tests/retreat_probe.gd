@@ -1,4 +1,4 @@
-extends Node
+extends "res://tests/probe_harness.gd"
 
 ## Headless regression probe for the desire-based EnemyRetreat. Run:
 ## Godot_v4.7.2-stable_win64.exe --headless --path . res://tests/retreat_probe.tscn
@@ -28,12 +28,6 @@ const ROOM_COLUMNS := 16
 const ROOM_ROWS := 10
 ## Environment layer: blocker bodies carve their outlines into the bake.
 const BLOCKER_MASK := NavBaker.EXCLUSION_MASK
-## Region-to-map registration lands on a later sync frame than the region
-## node's creation; queries before it see an empty map and false-fail the
-## scorer stages (the region-to-map sync race — techContext §Engine facts;
-## nav_probe polls the same). Cap for the mesh-readiness poll after each
-## bake.
-const NAV_READY_TIMEOUT_FRAMES := 240
 const ARCHER_SCENE := "res://entities/enemies/arcane_archer/arcane_archer.tscn"
 const NECROMANCER_SCENE := "res://entities/enemies/necromancer/necromancer.tscn"
 const FLAIL_SKELETON_SCENE := \
@@ -52,51 +46,18 @@ const CORNER_STAND_OFF := 40.0
 ## pressure inside the window.
 const HOP_PLAYER_SPEED := 30.0
 
-var _failures := 0
-var _completed := false
-var _log: FileAccess
 var _floor_layer: TileMapLayer
-var _player: CharacterBody2D
-var _stage_actors: Array[Node] = []
 
 
-func _ready() -> void:
-	var result_path := ProjectSettings.globalize_path("res://retreat_probe_result.txt")
-	_log = FileAccess.open(result_path, FileAccess.WRITE)
-	_tee("retreat_probe: start")
-	await _run()
-	_check(_completed, "probe reached the end of the stage list")
-	_tee("retreat_probe: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
-	_log.close()
-	get_tree().quit(0 if _failures == 0 else 1)
-
-
-func _check(condition: bool, label: String) -> void:
-	if condition:
-		_tee("  ok   %s" % label)
-	else:
-		_failures += 1
-		_tee("  FAIL %s" % label)
-
-
-func _tee(line: String) -> void:
-	print(line)
-	if _log != null:
-		_log.store_line(line)
-		_log.flush()
+## Bake-poll point: the center floor cell (8, 5) — no stage blocker covers
+## it, so the readiness poll judges every rebake at the same spot.
+func _nav_center() -> Vector2:
+	return _floor_layer.map_to_local(Vector2i(8, 5))
 
 
 func _run() -> void:
 	_build_room()
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	var nav_layer: TileMapLayer = NavBaker.bake(self)
-	_check(nav_layer != null, "bake produced the GeneratedNav layer")
-	if nav_layer == null:
-		return
-	var mesh_live := await _wait_nav_ready()
-	_check(mesh_live, "mesh live after bake")
-	if not mesh_live:
+	if not await _rebake("bake produced the GeneratedNav layer", _nav_center()):
 		return
 
 	_spawn_player()
@@ -157,16 +118,7 @@ func _stage_kite() -> void:
 func _stage_cornered() -> void:
 	_tee("  stage: cornered archer disengages and fights")
 	_build_corridor()
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	_remove_bake_artifacts()
-	var nav_layer: TileMapLayer = NavBaker.bake(self)
-	_check(nav_layer != null, "rebake with corridor walls")
-	if nav_layer == null:
-		return
-	var mesh_live := await _wait_nav_ready()
-	_check(mesh_live, "mesh live after bake")
-	if not mesh_live:
+	if not await _rebake("rebake with corridor walls", _nav_center()):
 		return
 
 	var archer := await _spawn_enemy(ARCHER_SCENE, Vector2(50, 80))
@@ -229,16 +181,7 @@ func _stage_obstacle_hop() -> void:
 	add_child(wall)
 	wall.position = Vector2(80.0, 80.0)
 	_stage_actors.append(wall)
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	_remove_bake_artifacts()
-	var nav_layer: TileMapLayer = NavBaker.bake(self)
-	_check(nav_layer != null, "rebake with back wall")
-	if nav_layer == null:
-		return
-	var mesh_live := await _wait_nav_ready()
-	_check(mesh_live, "mesh live after bake")
-	if not mesh_live:
+	if not await _rebake("rebake with back wall", _nav_center()):
 		return
 
 	var archer := await _spawn_enemy(ARCHER_SCENE, Vector2(128.0, 80.0))
@@ -315,14 +258,7 @@ func _stage_obstacle_hop() -> void:
 ## open real distance along the navmesh, and return through comfort.
 func _stage_hit_retreat() -> void:
 	_tee("  stage: necromancer hit-retreat opens distance")
-	_remove_bake_artifacts()
-	var nav_layer: TileMapLayer = NavBaker.bake(self)
-	_check(nav_layer != null, "rebake open room")
-	if nav_layer == null:
-		return
-	var mesh_live := await _wait_nav_ready()
-	_check(mesh_live, "mesh live after bake")
-	if not mesh_live:
+	if not await _rebake("rebake open room", _nav_center()):
 		return
 
 	var necro := await _spawn_enemy(NECROMANCER_SCENE, Vector2(128, 80))
@@ -378,16 +314,7 @@ func _stage_hit_retreat() -> void:
 func _stage_firing_reposition() -> void:
 	_tee("  stage: buried muzzle band repositions to a firing stance")
 	_add_blocker(Vector2(128.0, 76.0), Vector2(64.0, 8.0))
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	_remove_bake_artifacts()
-	var nav_layer: TileMapLayer = NavBaker.bake(self)
-	_check(nav_layer != null, "rebake with overhang wall")
-	if nav_layer == null:
-		return
-	var mesh_live := await _wait_nav_ready()
-	_check(mesh_live, "mesh live after bake")
-	if not mesh_live:
+	if not await _rebake("rebake with overhang wall", _nav_center()):
 		return
 
 	var necro := await _spawn_enemy(NECROMANCER_SCENE, Vector2(128, 96))
@@ -436,14 +363,7 @@ func _stage_firing_reposition() -> void:
 ## no drift toward the player) until the cooldown lapses.
 func _stage_standoff_cooldown() -> void:
 	_tee("  stage: cooldown standoff holds instead of churning")
-	_remove_bake_artifacts()
-	var nav_layer: TileMapLayer = NavBaker.bake(self)
-	_check(nav_layer != null, "rebake open room")
-	if nav_layer == null:
-		return
-	var mesh_live := await _wait_nav_ready()
-	_check(mesh_live, "mesh live after bake")
-	if not mesh_live:
+	if not await _rebake("rebake open room", _nav_center()):
 		return
 
 	_player.global_position = Vector2(248, 128)
@@ -494,16 +414,7 @@ func _stage_pocket_fallback() -> void:
 	_add_blocker(Vector2(138.0, 40.0), Vector2(236.0, 8.0))
 	_add_blocker(Vector2(138.0, 140.0), Vector2(236.0, 8.0))
 	_add_blocker(Vector2(28.0, 90.0), Vector2(8.0, 116.0))
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	_remove_bake_artifacts()
-	var nav_layer: TileMapLayer = NavBaker.bake(self)
-	_check(nav_layer != null, "rebake with pocket walls")
-	if nav_layer == null:
-		return
-	var mesh_live := await _wait_nav_ready()
-	_check(mesh_live, "mesh live after bake")
-	if not mesh_live:
+	if not await _rebake("rebake with pocket walls", _nav_center()):
 		return
 
 	var necro := await _spawn_enemy(NECROMANCER_SCENE, Vector2(60, 52))
@@ -550,14 +461,7 @@ func _stage_pocket_fallback() -> void:
 ## flourish.
 func _stage_summon_cap() -> void:
 	_tee("  stage: summon cap clamps the roll to the remaining budget")
-	_remove_bake_artifacts()
-	var nav_layer: TileMapLayer = NavBaker.bake(self)
-	_check(nav_layer != null, "rebake open room")
-	if nav_layer == null:
-		return
-	var mesh_live := await _wait_nav_ready()
-	_check(mesh_live, "mesh live after bake")
-	if not mesh_live:
+	if not await _rebake("rebake open room", _nav_center()):
 		return
 
 	# Earlier stages can leave stray summons behind (a summon roll inside
@@ -675,46 +579,12 @@ func _add_blocker(center: Vector2, size: Vector2) -> StaticBody2D:
 	return wall
 
 
-func _teardown() -> void:
-	for actor in _stage_actors:
-		if is_instance_valid(actor):
-			actor.queue_free()
-	_stage_actors.clear()
-	for projectile in get_tree().get_nodes_in_group("Enemies"):
-		var script: Script = projectile.get_script()
-		if script != null and (script.resource_path.ends_with("arcane_arrow.gd")
-				or script.resource_path.ends_with("magic_missile.gd")):
-			projectile.queue_free()
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-
-
-func _remove_bake_artifacts() -> void:
-	for node_name in [NavBaker.GENERATED_LAYER_NAME, NavBaker.GENERATED_REGION_NAME]:
-		var node := get_node_or_null(NodePath(node_name))
-		if node != null:
-			# Detach now, free deferred: NavBaker reuses same-named nodes, so
-			# a bare queue_free lets the next bake repaint the doomed node
-			# and the frame-end free silently empties the nav map.
-			remove_child(node)
-			node.queue_free()
-
-
 func _build_room() -> void:
 	var tile_set := _build_plain_tile_set()
 	_floor_layer = _make_layer("Floor", tile_set, true)
 	for x in ROOM_COLUMNS:
 		for y in ROOM_ROWS:
 			_floor_layer.set_cell(Vector2i(x, y), 0, Vector2i.ZERO)
-
-
-func _make_layer(layer_name: String, tile_set: TileSet, nav_enabled: bool) -> TileMapLayer:
-	var layer := TileMapLayer.new()
-	layer.name = layer_name
-	layer.tile_set = tile_set
-	layer.navigation_enabled = nav_enabled
-	add_child(layer)
-	return layer
 
 
 func _build_plain_tile_set() -> TileSet:
@@ -734,74 +604,4 @@ func _build_plain_tile_set() -> TileSet:
 	tile_set.set_custom_data_layer_type(0, TYPE_BOOL)
 	source.get_tile_data(Vector2i.ZERO, 0).set_custom_data("is_summonable", true)
 	return tile_set
-
-
-func _spawn_player() -> void:
-	var stub: CharacterBody2D = preload("res://tests/stub_player_body.gd").new()
-	add_child(stub)
-	stub.global_position = Vector2(200, 88)
-	_player = stub
-
-
-func _spawn_enemy(scene_path: String, spawn_position: Vector2) -> BaseEnemy:
-	var enemy: BaseEnemy = (load(scene_path) as PackedScene).instantiate()
-	add_child(enemy)
-	enemy.global_position = spawn_position
-	_stage_actors.append(enemy)
-	await get_tree().physics_frame
-	return enemy
-
-
-func _chase_state(enemy: BaseEnemy) -> EnemyChase:
-	var control: StateControl = enemy.get_node("State Control")
-	for state in control.states:
-		if state is EnemyChase:
-			return state
-	push_error("no EnemyChase state under %s" % enemy.name)
-	return null
-
-
-func _force_chase(enemy: BaseEnemy) -> void:
-	var chase := _chase_state(enemy)
-	if chase != null:
-		enemy.get_node("State Control").transition_to(chase)
-
-
-func _current_state(enemy: BaseEnemy) -> State:
-	var control: StateControl = enemy.get_node("State Control")
-	return control.current_state
-
-
-## True once the baked mesh answers at the center floor cell (8,5 — no
-## stage blocker covers it): the nav_probe readiness poll, guarding the
-## region-to-map sync race after every bake.
-func _wait_nav_ready() -> bool:
-	var map: RID = get_viewport().get_world_2d().navigation_map
-	var center: Vector2 = _floor_layer.map_to_local(Vector2i(8, 5))
-	# Let the bake's queued region remove/add sync before the first query
-	# so the poll judges the new map, not the previous bake's mesh.
-	await get_tree().physics_frame
-	for i in NAV_READY_TIMEOUT_FRAMES:
-		var closest := NavigationServer2D.map_get_closest_point(map, center)
-		if closest.distance_to(center) <= 2.0:
-			return true
-		await get_tree().physics_frame
-	return false
-
-
-func _wait_until(predicate: Callable, budget: float) -> bool:
-	var clock := 0.0
-	while clock < budget:
-		await get_tree().physics_frame
-		clock += get_physics_process_delta_time()
-		if predicate.call():
-			return true
-	return false
-
-
-func _wait_seconds(duration: float) -> void:
-	var clock := 0.0
-	while clock < duration:
-		await get_tree().physics_frame
-		clock += get_physics_process_delta_time()
 
