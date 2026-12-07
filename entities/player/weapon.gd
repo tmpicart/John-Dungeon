@@ -14,7 +14,9 @@ func enable_hitbox() -> void:
 	swing.play()
 
 func disable_hitbox() -> void:
-	hitbox.disabled = true
+	# Deferred: death routes here from PlayerHurtbox's area signal, inside
+	# the physics flush, where a direct shape toggle is rejected.
+	hitbox.set_deferred("disabled", true)
 
 func upgrade() -> void:
 	if sprite.frame < 3:
