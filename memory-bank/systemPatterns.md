@@ -64,7 +64,7 @@ Hub-and-subsystems: `Character.gd` delegates to child subsystem nodes and a stat
 - flight is cosmetic integration under the fake-height arc — no physics bodies on drops
 - `LootTable` resource (`tier`, `entries: Array[PackedScene]`): `roll(budget)` picks random affordable entries until spent
 - item scenes own pricing (single source of truth); a value-1 entry guarantees exact sums
-- chests: `drop_scene` (deterministic progression) + `loot_table`/`loot_value` (rolled)
+- chests: `requires_key` (consumed first; prompt-flash on failure) + `loot_table`/`loot_value` rolled through the item scenes' `scatter()` — no deterministic `drop_scene` (removed b36ffe3)
 - keys/boss keys are progression (tier −1, never rolled)
 
 ### Combat Surfaces
@@ -147,7 +147,7 @@ Hub-and-subsystems: `Character.gd` delegates to child subsystem nodes and a stat
 | Boss key | Prompted interact pickup; first pickup plays its boss's `boss_taunt` DialogueData through the shared dialogue box |
 | Chests | One script (`entities/interactables/chests/chest.gd`): opens on interact (sprite frame 2) and scatters its `loot_table` roll; `requires_key` consumes a key first with the same prompt-flash feedback as doors. `chest.tscn` = key chest (locked look, red sheet frame 1), `chest_no_key.tscn` = free chest |
 | Props | Scriptless decor in `entities/props/`: lit `wall_torch`, `side_torch`, `candlestick`, `candlestick_2`; unlit variants per the light split; `wall_torch_unlit` (lit geometry minus animation/light); `wall_shackle`/`wall_shackle_2` |
-| Prop anatomy | `AnimatedSprite2D` autoplaying `default` at 5.7 fps, radial `PointLight2D`, foot blocker `StaticBody2D` on Environment (layer 4, mask 0) |
+| Prop anatomy | `AnimatedSprite2D` autoplaying `default` at 5.7 fps covers candlesticks + side torch; `wall_torch` drives its `objects/` strip through a `Sprite2D` + `AnimationPlayer` frame track (`Idle`, autoplay); radial `PointLight2D` on lit variants only; foot blocker on floor props only — wall-mounted torches/shackles carry none |
 | Prop placement | Wall-mounted props render at z 10 (Overhead tier) to overlay wall faces; floor props stay z 0 for y-sort; side torch is a left-facing profile — flip H / rotate per wall side (door_red convention) |
 | Prop art sets | Pack per-frame art (`torch_1..4`, `candlestick_1/2_*`) is distinct from the `objects/` strips (`wall_torch_h`, `torch_animation`) — not interchangeable |
 | Dialogue | Per-speaker `DialogueData` .tres (`systems/dialogue/`): portrait = AtlasTexture crop; one-shot stages (`pages` + `requires_flag` gate, `set_flag` on completion); greeting fallback once stages are consumed |
