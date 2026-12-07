@@ -52,3 +52,4 @@ Migration complete: frameworks R-01..R-33 landed; current lead and task order: `
 - 2026-12-06 | chore | AutoClaw QA bootstrap retired: make_cards.ps1, cards/, README.md deleted; gate usage folded into techContext; qa_gate.ps1 kept in place.
 - 2026-12-06 | qa | QA-3 projectiles & reflect closed: missile pass-resume countdown, arrow consume contract mirrored, glyph pure sensor, dead aim/damage APIs cut; missile/smoke/chase gates green.
 - 2026-12-06 | qa | QA-4 summon loop closed: summon telegraph state-timer, retreat null-player guard, probe nav-ready poll, dead track/offset/mask cut; gates green.
+- 2026-12-06 | qa | QA-5 doors & level scenes closed: door lock-flash tree-timer → bound timer, door-geometry/R-42 doc drift fixed; no behavior change; gates green.

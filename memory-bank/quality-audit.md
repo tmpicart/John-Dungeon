@@ -37,7 +37,7 @@ Implement the chosen plan on the user's go. Intent: functionality remains unchan
 | QA-2 | Enemy movement/combat states + chase probe family | closed 2026-10-15 |
 | QA-3 | Projectiles & reflect (magic_missile, volley_report, player_combat) + missile_probe | closed 2026-12-06 |
 | QA-4 | Necromancer & summon loop (retreat/standoff, ledger) + retreat/room_spawn probes | closed 2026-12-06 |
-| QA-5 | Doors, z-bands, level scenes | planned 2026-12-06 |
+| QA-5 | Doors, z-bands, level scenes | closed 2026-12-06 |
 | QA-6 | Player subsystem (movement, inventory, states, shield, camera) | pending |
 | QA-7 | Boss — Sorceress states | pending |
 | QA-8 | Systems (dialogue, shop, interaction, loot, state_core, global) + UI | pending |
@@ -159,9 +159,8 @@ Standing notes (QA-4; no code here):
 - Summon tile scanning + the legacy TileMapLayer walk (`_find_tilemap_layer`) are recorded pending migration (systemPatterns; devPlan W-1 room markers) — verified, not extended.
 - the_sorceress.tscn consumes summon_effect.tscn through the shared EnemySummon spawn path — step 5 is invisible to her summons too (same overwrite). Boss-side summon patterns remain QA-7's.
 
-## QA-5 - plan (2026-12-06)
-
-Audit of the 6 segment files complete (Part 1 depth: logic + crash paths with the X-5 exit-safety lens, convention conformance vs systemPatterns/techContext including the z-band ladder, engine fit vs the pinned 4.7.2 class reference, drift + scene hygiene). QA-0 triage consumed here: boss_door.tscn:106 (StaticBody2D mask default vs the siblings' 3) — the recorded baseline exception stands, verified unchanged (act at the boss-arena reseating only); X-3's `"health"` tag (test_room.tscn:149) re-verified consumerless — stays with D-9c per its recorded decision. QA-1's standing note honored: no step touches test_room geometry, door seats, or PassageLink endpoints (level_nav_probe pins ~30 coordinates plus per-door link-reach ≤ 2 px and physics sweeps of every door lane). Route decisions delegated to this card (2026-12-06 standing default): (a) = the local fix, park anything without one. No behavior change: the one code fix is crash-path hardening with observable behavior identical.
+## QA-5 — closed 2026-12-06
+Audit (6 files) + fixes landed per the recorded plan; 4 findings route (a), 3 parked (X-9 → QA-X, the BOSS_KEY locked message → R-42, test_room hand placement → the R-40 room-block pass). No behavior change: the one code fix is crash-path hardening with observable behavior identical (the first flash window still truncates a re-flash). QA-0 triage consumed here: boss_door.tscn:106 — the recorded baseline exception stands, verified unchanged; X-3's `"health"` tag re-verified consumerless — stays with D-9c per its recorded decision. QA-1's standing note honored — no step touched test_room geometry, door seats, or PassageLink endpoints (level_nav's pinned facts all green). Gates: gdlint door.gd 0→0 (baseline clean) · qa_gate.ps1 (level_nav,scene,smoke) — gdlint gate ok · level_nav instrument healthy, 20/20 stages incl. the production key-door open flow through the modified script · scene 39 PASS · smoke PASSED · the parse step false-failed on door.gd (`Global` reference — the recorded instrument artifact, techContext §Tests; the probes compile the same script with autoloads live). No step is feel-affecting (crash-path hardening + docs); user playtest optional per the plan.
 
 ### Findings
 - [M] door.gd:67 — `_show_warning()` awaits a tree-owned `SceneTreeTimer` (1.0 s locked-flash window); a door freed inside the window (room teardown — scene change, restart, quit) drops the resume into a freed instance → "class instance is gone" error in debug/headless (X-5/X-7 class; QA-2/QA-3/QA-4 precedent: a post-await guard cannot run in the fatal case). Not exercised by any probe (level_nav opens doors through the animation directly; the doorway battery's door_red carries no lock). Routes: (a) `get_tree().create_timer(MESSAGE_TIME).timeout.connect(_restore_prompt.bind(prompt))` — bound method, connection dropped on free (energy_star.gd:18 / the QA-3 curse_glyph fix); timing semantics identical, including the first window truncating a re-flash (b) leave — debug-error-only class. Decision: (a)
@@ -174,14 +173,8 @@ Audit of the 6 segment files complete (Part 1 depth: logic + crash paths with th
 
 Clean: obstacle_outline.gd (gdlint 0; engine fit verified against the pinned 4.7.2 reference — `TileMapLayer.changed` exists and covers cell/property/TileSet changes, and CanvasItem sanctions draw_* from "methods connected to the [signal draw] signal"; the reference's "may be emitted very often… consider delaying" note is a scale advisory, inapplicable at the reference room's 18-cell layer). gdlint: door.gd clean at baseline. z-bands: consistent with the documented ladder in all 6 files (Floor −1 · Walls/Decals/Obstacles 0 · Overhead 10 · doors 0; outline mirrors inherit the Obstacles layer's 0 behind the parent) — X-4's codification stays at QA-X. boss_door.tscn: orphan by design — no instantiation site until the arena (R-42/W-5); its pre-standard geometry is the recorded exception.
 
-### Fix plan
-1. door.gd:63-72 — replace the tree-timer await with a bound-callable connection: `_show_warning()` keeps the capture + flash and ends with `get_tree().create_timer(MESSAGE_TIME).timeout.connect(_restore_prompt.bind(prompt))`; new private `_restore_prompt(prompt: String)` carries the existing re-flash guard and the restore + `InteractionManager.refresh_prompt()`. Timing semantics identical (the first window still truncates a re-flash — preserved, not introduced).
-2. door.gd:22-24 — reword the passage_link doc comment to the current roster (every shipped door scene carries one; the guard tolerates a linkless door).
-3. systemPatterns.md:145 — rewrite the "Door key geometry" row to current truth: door_red interaction 20×26 @ (0, −2); door_key @ (0, −3), authored art-centering on the key sheet — not drift; both slab 16×6 @ (0, −3) on Environment 4/mask 3; `PassageLink` on the origin, endpoints (0, −25)/(0, 17); sprites art-centered.
-4. devPlan.md:38 (R-42 row) — drop the stale `Global.door` clause; note that the boss-door package reseats here (pre-standard geometry per systemPatterns; the BOSS_KEY locked message reads "a Key" — door.gd:12).
-5. Gates — gdlint on the touched .gd (door.gd; baseline clean), then:
-   powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\Silent\Documents\Code\John-Dungeon-qa\qa_gate.ps1" -BaseRef qa-autonomy -Probes level_nav,scene,smoke
-   level_nav boots test_room with all three door scenes headlessly (the segment's own probe — door geometry and link reach are its pinned facts); smoke adds the regression suite. Expected instrument artifact: the parse step false-fails on door.gd (`Global` reference — techContext §Tests); the probes are the compile authority. No step is feel-affecting (crash-path hardening + docs); user playtest optional.
+### Landed
+All 5 plan steps as specified · the fix-plan step list is removed here — git history on `qa-autonomy` carries it · Outstanding user-side checks: none required (no step is feel-affecting; playtest optional per the plan).
 
 Standing notes (QA-5; no code here):
 - QA-9 — chest.gd:70 carries the identical tree-timer await; land the same bound-callable conversion there so X-9 dedupes identical twins.

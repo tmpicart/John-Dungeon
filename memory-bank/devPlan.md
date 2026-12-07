@@ -35,7 +35,7 @@ D-9 convention (Godot docs + Game Programming Patterns "Service Locator"): `Glob
 | R-40b | M | Room-block anatomy | Door anchors, spawn markers, HUD at level root |
 | R-40c | L | Descent room-type templates | Combat / treasure / shop / hallway / duel / gate authored on `custom_dungeon.tres` (16px atoms + patterns) |
 | R-41 | L | Tier-1 vertical slice | Hand-assemble the first descent tier from standardized blocks — combat rooms + gate level + arena — proving the standard before the generator exists |
-| R-42 | M | Boss arena encounter flow | Trigger, lock/unlock, victory handling; per-arena death checkpoints; remove `Global.door` flag coupling |
+| R-42 | M | Boss arena encounter flow | Trigger, lock/unlock, victory handling; per-arena death checkpoints; the boss-door package reseats here — pre-standard geometry per systemPatterns; the BOSS_KEY locked message reads "a Key" (door.gd:12) |
 | R-43 | S | Per-size-class nav maps | When B-1 lands or the first body >8 px wide ships; today's discs (5.88–7.14 px) fit one map (`AGENT_RADIUS := 7.0`) |
 | R-44 | S | Width-cast aim query | `cast_motion` ignores already-overlapping shapes — pair with an origin `intersect_shape` / center-ray guard |
 | R-45 | M | Const-derivation pass | Runtime-derive cell-size/roster/projectile constants; per-entity values become exports |
