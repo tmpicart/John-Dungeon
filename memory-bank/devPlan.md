@@ -9,8 +9,6 @@
 
 Resolved 2026-10-13 decisions landed in owning docs: aim → systemPatterns; wand/potion → productContext + S-5/S-6 rows; S-2 → its row; unknown assets → ASSETS.md (closed as-is).
 
-Quality audit — whole codebase, one segment at a time (audit → plan → fix per segment): `quality-audit.md`.
-
 ## Combat feel & verdicts — F-
 | ID | Sz | Task | Notes |
 |---|---|---|---|
@@ -41,8 +39,8 @@ D-9 convention (Godot docs + Game Programming Patterns "Service Locator"): `Glob
 | R-45 | M | Const-derivation pass | Runtime-derive cell-size/roster/projectile constants; per-entity values become exports |
 | R-46 | S | Tileset nav-polygon cleanup | Delete the dead painted nav polygons from `custom_dungeon.tres` (runtime bakes instead); optional bake debug draw |
 | D-10 | — | Enemy brain split threshold | Single shared state tree until an enemy-count/perf threshold justifies splitting chase/attack off |
-| D-9a | M | `Global.player` migration | Enemy states remaining: idle (QA-0 X-1) + pounce (its `enter()` reads the group); chase/retreat (QA-2/QA-4) and the boss states (QA-7) are migrated |
-| D-9c | M | Vestigial tag strip | `"Enemies"` strip = 4 projectile scene tags + the boss-spawn `add_to_group` sites were stripped at QA-7 (no production reader); combatant-root tags stay (beam + retreat_probe's stray-summon sweep consume — QA-0 X-2); the `enemy_attack.gd:148` volley tag is consumerless since QA-T re-based the probe ledgers on `current_scene` children diffs — strips with the rest; `"health"` confirmed consumerless — strip; keep smoke stubs' `"Player"` |
+| D-9a | M | `Global.player` migration | Enemy states remaining: idle + pounce (both read the `"Player"` group in `enter()`); chase/retreat and the boss states are migrated |
+| D-9c | M | Vestigial tag strip | `"Enemies"` strip = 4 projectile scene tags + the boss-spawn `add_to_group` sites were stripped at QA-7 (no production reader); combatant-root tags stay (beam + retreat_probe's stray-summon sweep consume); the volley tag at `enemy_attack.gd:150` is consumerless — the probe ledgers and the teardown sweep read `current_scene` children — strips with the rest; `"health"` confirmed consumerless — strip; keep smoke stubs' `"Player"` |
 ## Content tracks — S- systems · E- enemies · W- descent slices · B- bosses
 Variants = new/modified attack + additional effects (S-2 when unparked) + shading — not config-only tints. Build order: S-1 → E-1 → S-4 → S-3 → S-5 → S-6 → S-7 (S-2 parked).
 | ID | Task | Notes |

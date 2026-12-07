@@ -60,3 +60,4 @@ Migration complete: frameworks R-01..R-33 landed; current lead and task order: `
 - 2026-12-07 | qa | QA-9 pickups/interactables/NPCs/props closed: altar blocker [H] layer fix, chest X-5 timer twin, renames + uid pass; no behavior change; probes green.
 - 2026-12-07 | qa | QA-4 verify closed: probe nav-ready wait order, retreat handoff guard, summon docs, retreat doc rows, D-7 park; no behavior change; gates green.
 - 2026-12-07 | qa | QA-T test-suite consolidation closed: probes dedupe onto shared probe_harness.gd, volley-tag ledgers re-based, gdlint 16/16 clean, ten probes green; no behavior change.
+- 2026-12-07 | qa | QA-X closed: projectile/flash/glow dedupe, probe ledgers re-based, conventions codified; audit log retired — program complete.
