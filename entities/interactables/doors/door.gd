@@ -8,7 +8,6 @@ extends Node2D
 
 enum LockType { NONE, KEY, BOSS_KEY }
 
-const MESSAGE_TIME := 1.0
 const LOCKED_PROMPT := "You Need a Key To Open!"
 
 @export var lock_type: LockType = LockType.NONE
@@ -48,28 +47,13 @@ func _on_interact() -> void:
 	match lock_type:
 		LockType.KEY:
 			if not Global.player.inventory.consume_key():
-				_show_warning()
+				interaction_area.flash_prompt(LOCKED_PROMPT)
 				return
 		LockType.BOSS_KEY:
 			if not Global.player.inventory.use_boss_key():
-				_show_warning()
+				interaction_area.flash_prompt(LOCKED_PROMPT)
 				return
 	_open = true
 	animation.play("open")
 	if open_sfx:
 		open_sfx.play()
-
-
-func _show_warning() -> void:
-	var prompt := interaction_area.prompt
-	interaction_area.prompt = LOCKED_PROMPT
-	InteractionManager.refresh_prompt()
-	get_tree().create_timer(MESSAGE_TIME).timeout.connect(_restore_prompt.bind(prompt))
-
-
-func _restore_prompt(prompt: String) -> void:
-	# A second failed attempt inside the window already re-flashed; only clear
-	# while the message is still showing.
-	if interaction_area.prompt == LOCKED_PROMPT:
-		interaction_area.prompt = prompt
-		InteractionManager.refresh_prompt()

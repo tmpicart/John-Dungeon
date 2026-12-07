@@ -1,6 +1,7 @@
-[gd_scene load_steps=7 format=3 uid="uid://bqbgrqlrxc8io"]
+[gd_scene load_steps=6 format=3 uid="uid://bqbgrqlrxc8io"]
 
 [ext_resource type="Texture2D" uid="uid://cgq2pdlvvolfx" path="res://assets/objects/wall_torch_h.png" id="1_s7llp"]
+[ext_resource type="GradientTexture2D" path="res://entities/props/prop_glow.tres" id="2_glow"]
 
 [sub_resource type="Animation" id="Animation_b87c4"]
 resource_name = "Idle"
@@ -40,15 +41,6 @@ _data = {
 &"RESET": SubResource("Animation_7t1mh")
 }
 
-[sub_resource type="Gradient" id="Gradient_bvo2f"]
-colors = PackedColorArray(1, 1, 1, 1, 0, 0, 0, 1)
-
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_6h05m"]
-gradient = SubResource("Gradient_bvo2f")
-fill = 1
-fill_from = Vector2(0.5, 0.527523)
-fill_to = Vector2(0.830275, 0.169725)
-
 [node name="WallTorch" type="Node2D"]
 z_index = 10
 
@@ -66,4 +58,4 @@ autoplay = "Idle"
 [node name="PointLight2D" type="PointLight2D" parent="."]
 position = Vector2(0, -2)
 color = Color(1, 0.490196, 0.105882, 1)
-texture = SubResource("GradientTexture2D_6h05m")
+texture = ExtResource("2_glow")

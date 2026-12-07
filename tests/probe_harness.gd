@@ -296,15 +296,25 @@ func _current_state(enemy: BaseEnemy) -> State:
 	return control.current_state
 
 
+## Live volley shots: the projectile scripts parent to the current scene
+## at spawn (enemy_attack.gd), so a children scan with the script filter
+## replaces the retired "Enemies" group ledger (D-9c).
+func _live_projectiles() -> Array[Node]:
+	var shots: Array[Node] = []
+	for node in get_tree().current_scene.get_children():
+		var script: Script = node.get_script()
+		if script != null and (script.resource_path.ends_with("arcane_arrow.gd")
+				or script.resource_path.ends_with("magic_missile.gd")):
+			shots.append(node)
+	return shots
+
+
 func _teardown() -> void:
 	for actor in _stage_actors:
 		if is_instance_valid(actor):
 			actor.queue_free()
 	_stage_actors.clear()
-	for projectile in get_tree().get_nodes_in_group("Enemies"):
-		var script: Script = projectile.get_script()
-		if script != null and (script.resource_path.ends_with("arcane_arrow.gd")
-				or script.resource_path.ends_with("magic_missile.gd")):
-			projectile.queue_free()
+	for projectile in _live_projectiles():
+		projectile.queue_free()
 	await get_tree().physics_frame
 	await get_tree().physics_frame

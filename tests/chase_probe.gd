@@ -473,10 +473,10 @@ func _stage_arrow_reaim() -> void:
 			break
 	if arrow == null:
 		var final_state := _current_state(archer)
-		_tee("    [diag] state %s attacking %s can_attack %s enemy-group %d" % [
+		_tee("    [diag] state %s attacking %s can_attack %s shots %d" % [
 				final_state.name if final_state != null else "null",
 				archer.attacking, archer.can_attack(),
-				get_tree().get_nodes_in_group("Enemies").size()])
+				_live_projectiles().size()])
 		_check(false, "archer fired an arrow at all")
 		return
 	var expected := (_player.global_position - arrow.global_position).angle()

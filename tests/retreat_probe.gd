@@ -245,11 +245,11 @@ func _stage_obstacle_hop() -> void:
 			"clear aim lane reads clear")
 
 	# A muzzle line through the wall swallows the shot: no projectile
-	# joins the group across the synchronous spawn call.
+	# spawns across the synchronous spawn call.
 	_player.global_position = Vector2(220.0, 80.0)
-	var projectiles_before := get_tree().get_nodes_in_group("Enemies").size()
+	var projectiles_before := _live_projectiles().size()
 	attack_state._spawn_projectile(Vector2(30.0, 39.0), VolleyReport.new())
-	var projectiles_after := get_tree().get_nodes_in_group("Enemies").size()
+	var projectiles_after := _live_projectiles().size()
 	_check(projectiles_after == projectiles_before,
 			"grazing muzzle line swallowed the shot")
 

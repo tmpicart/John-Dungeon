@@ -8,6 +8,9 @@ class_name Interactable
 
 signal interacted
 
+## Seconds a flashed prompt message shows (see flash_prompt).
+const MESSAGE_TIME := 1.0
+
 ## Cache of measured opaque-frame bounds, keyed per texture and frame.
 static var _used_rect_cache := {}
 
@@ -50,6 +53,23 @@ func _refresh_registration() -> void:
 		try_interact()
 	else:
 		InteractionManager.register_area(self)
+
+
+## Flash a temporary message over the prompt (the locked-prompt feedback
+## shared by the door and chest owners).
+func flash_prompt(message: String, seconds: float = MESSAGE_TIME) -> void:
+	var previous := prompt
+	prompt = message
+	InteractionManager.refresh_prompt()
+	get_tree().create_timer(seconds).timeout.connect(_restore_prompt.bind(previous, prompt))
+
+
+func _restore_prompt(previous: String, flashed: String) -> void:
+	# A second flash inside the window already re-flashed; only clear
+	# while the message is still showing.
+	if prompt == flashed:
+		prompt = previous
+		InteractionManager.refresh_prompt()
 
 
 func _on_body_entered(body: Node2D) -> void:
