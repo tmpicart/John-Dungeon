@@ -168,8 +168,16 @@ func physics_update(delta: float) -> void:
 	time_since_last_path += delta
 	if time_since_last_path >= path_update_interval:
 		time_since_last_path = 0.0
-		_pick_escape_route()
+		# A handoff tick ends here — chase owns the body (its enter has
+		# run synchronously), so the velocity tail must not fire.
+		if _pick_escape_route():
+			return
+	_steer()
 
+
+## The per-tick velocity tail: park both velocities on a finished path,
+## otherwise feed the RVO flush the next path step at retreat speed.
+func _steer() -> void:
 	if navigation_agent.is_navigation_finished():
 		# The avoidance flush emits zero for finished-path agents, but
 		# park both velocities explicitly so a stalled flush cannot lean
@@ -221,11 +229,12 @@ func _flight_satisfied() -> bool:
 ## shortest comfort route wins; a partial-gain route only counts within
 ## one flight length. FIRING: the shortest route to a band-clear stance
 ## wins, in-band endpoints outranking out-of-band ones. No qualifier
-## means cornered geometry: disengage and fight.
-func _pick_escape_route() -> void:
+## means cornered geometry: disengage and fight. Returns true when it
+## handed the body to chase (cornered disengage or the FIRING stance
+## satisfied) — the caller stops steering this tick.
+func _pick_escape_route() -> bool:
 	if desire == Desire.FIRING:
-		_pick_firing_route()
-		return
+		return _pick_firing_route()
 	var away := (enemy.global_position - player.global_position).normalized()
 	var map: RID = enemy.get_world_2d().navigation_map
 	var comfort_target := Vector2.ZERO
@@ -247,9 +256,7 @@ func _pick_escape_route() -> void:
 		var first_step := (path[1] - path[0]).normalized()
 		if first_step.dot(away) < DOUBLETBACK_DOT_LIMIT:
 			continue
-		var route_length := 0.0
-		for i in path.size() - 1:
-			route_length += path[i].distance_to(path[i + 1])
+		var route_length := _route_length(path)
 		# Too short = squeezing into the nearest reachable spot, not out.
 		if route_length < retreat_distance * ESCAPE_ROOM_FRACTION:
 			continue
@@ -274,18 +281,19 @@ func _pick_escape_route() -> void:
 	if comfort_length < INF:
 		navigation_agent.target_position = comfort_target
 		_has_escape_target = true
-		return
+		return false
 	if partial_length < INF:
 		navigation_agent.target_position = partial_target
 		_has_escape_target = true
-		return
+		return false
 	# A mid-flight fan that comes up empty means no better route from
 	# here, not cornered geometry: the body is already flying a validated
 	# escape, so keep it. Cornered stays an entry contract — with no
 	# target at all, hand back to the suppression latch and fight.
 	if _has_escape_target and not navigation_agent.is_navigation_finished():
-		return
+		return false
 	_disengage()
+	return true
 
 
 ## FIRING scorer: band-clear stances only. In-band beats out-of-band
@@ -304,19 +312,20 @@ func _pick_escape_route() -> void:
 ## the current spot self-rejects — the gate is closed, so the stance
 ## here cannot spawn the band clear. A current stance that already
 ## spawns the band clear and connects satisfies the whiff memory and
-## hands straight back to chase.
-func _pick_firing_route() -> void:
-	if attack_state.band_clear_at(enemy.global_position) \
-			and _stance_connectable(enemy.global_position):
-		attack_state.whiff_satisfied()
-		transition_to(chase_state)
-		return
+## hands straight back to chase. Returns true when it handed the body
+## to chase (the stance satisfied or the fan came up empty).
+func _pick_firing_route() -> bool:
 	var away := (enemy.global_position - player.global_position).normalized()
 	var map: RID = enemy.get_world_2d().navigation_map
 	# The player's clamped mesh point is constant across the fan: one
 	# closest-point query per run instead of one per connectability check.
 	var player_point := NavigationServer2D.map_get_closest_point(
 			map, player.global_position)
+	var stance_verdict := _stance_verdict(enemy.global_position, player_point)
+	if stance_verdict[0] and stance_verdict[1]:
+		attack_state.whiff_satisfied()
+		transition_to(chase_state)
+		return true
 	# Folded candidates repeat stances — near walls most fan angles clamp
 	# onto the same mesh points — so each distinct stance's band and
 	# connectability verdicts are computed once per run.
@@ -344,12 +353,10 @@ func _pick_firing_route() -> void:
 				verdicts[stance] = _stance_verdict(stance, player_point)
 			var verdict: Array = verdicts[stance]
 			# Non-band-clear stances rank nowhere; the fallback tier is
-			# band-clear-but-unconnectable (same filter as ever).
+			# band-clear-but-unconnectable.
 			if not verdict[0]:
 				continue
-			var route_length := 0.0
-			for i in path.size() - 1:
-				route_length += path[i].distance_to(path[i + 1])
+			var route_length := _route_length(path)
 			if _candidate_in_band(stance) and verdict[1]:
 				if route_length < in_band_length:
 					in_band_length = route_length
@@ -365,14 +372,15 @@ func _pick_firing_route() -> void:
 	# bare band-clear stance.
 	if in_band_length < INF:
 		navigation_agent.target_position = in_band_target
-		return
+		return false
 	if clear_length < INF:
 		navigation_agent.target_position = clear_target
-		return
+		return false
 	if fallback_length < INF:
 		navigation_agent.target_position = fallback_target
-		return
+		return false
 	_disengage()
+	return true
 
 
 ## True when the candidate sits inside the preferred engagement band
@@ -385,28 +393,17 @@ func _candidate_in_band(candidate: Vector2) -> bool:
 	return band_max <= 0.0 or gap <= band_max
 
 
-## A stance connects when the mesh path from it to the player runs no
-## longer than max_detour_ratio times the straight line. Queries mirror
-## the volley's own routing (closest-point clamped, optimize=false): a
-## stance the shots could not follow is not a firing solution.
-func _stance_connectable(stance: Vector2) -> bool:
-	var map: RID = enemy.get_world_2d().navigation_map
-	var from := NavigationServer2D.map_get_closest_point(map, stance)
-	var to := NavigationServer2D.map_get_closest_point(
-			map, player.global_position)
-	var path := NavigationServer2D.map_get_path(map, from, to, false)
-	if path.size() < 2:
-		return false
-	var route_length := 0.0
+## Polyline length of a navmesh path, in px.
+func _route_length(path: PackedVector2Array) -> float:
+	var length := 0.0
 	for i in path.size() - 1:
-		route_length += path[i].distance_to(path[i + 1])
-	return route_length <= from.distance_to(to) * max_detour_ratio
+		length += path[i].distance_to(path[i + 1])
+	return length
 
 
 ## Band-clear and connectability for one distinct clamped stance (see the
-## verdict cache in _pick_firing_route). Mirrors _stance_connectable's
-## query shape: both endpoints clamped, optimize=false; the player point
-## arrives pre-clamped from the run.
+## verdict cache in _pick_firing_route). Both endpoints clamped,
+## optimize=false; the player point arrives pre-clamped from the run.
 func _stance_verdict(stance: Vector2, player_point: Vector2) -> Array:
 	if not attack_state.band_clear_at(stance):
 		return [false, false]
@@ -414,9 +411,7 @@ func _stance_verdict(stance: Vector2, player_point: Vector2) -> Array:
 	var stance_point := NavigationServer2D.map_get_closest_point(map, stance)
 	var path := NavigationServer2D.map_get_path(
 			map, stance_point, player_point, false)
-	var route_length := 0.0
-	for i in path.size() - 1:
-		route_length += path[i].distance_to(path[i + 1])
+	var route_length := _route_length(path)
 	var connectable := path.size() >= 2 and route_length \
 			<= stance_point.distance_to(player_point) * max_detour_ratio
 	return [true, connectable]

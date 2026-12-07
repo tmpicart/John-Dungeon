@@ -30,8 +30,9 @@ const ROOM_ROWS := 10
 const BLOCKER_MASK := NavBaker.EXCLUSION_MASK
 ## Region-to-map registration lands on a later sync frame than the region
 ## node's creation; queries before it see an empty map and false-fail the
-## scorer stages (the QA-1 race — nav_probe polls the same). Cap for the
-## mesh-readiness poll after each bake.
+## scorer stages (the region-to-map sync race — techContext §Engine facts;
+## nav_probe polls the same). Cap for the mesh-readiness poll after each
+## bake.
 const NAV_READY_TIMEOUT_FRAMES := 240
 const ARCHER_SCENE := "res://entities/enemies/arcane_archer/arcane_archer.tscn"
 const NECROMANCER_SCENE := "res://entities/enemies/necromancer/necromancer.tscn"
@@ -377,6 +378,8 @@ func _stage_hit_retreat() -> void:
 func _stage_firing_reposition() -> void:
 	_tee("  stage: buried muzzle band repositions to a firing stance")
 	_add_blocker(Vector2(128.0, 76.0), Vector2(64.0, 8.0))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
 	_remove_bake_artifacts()
 	var nav_layer: TileMapLayer = NavBaker.bake(self)
 	_check(nav_layer != null, "rebake with overhang wall")
@@ -775,6 +778,9 @@ func _current_state(enemy: BaseEnemy) -> State:
 func _wait_nav_ready() -> bool:
 	var map: RID = get_viewport().get_world_2d().navigation_map
 	var center: Vector2 = _floor_layer.map_to_local(Vector2i(8, 5))
+	# Let the bake's queued region remove/add sync before the first query
+	# so the poll judges the new map, not the previous bake's mesh.
+	await get_tree().physics_frame
 	for i in NAV_READY_TIMEOUT_FRAMES:
 		var closest := NavigationServer2D.map_get_closest_point(map, center)
 		if closest.distance_to(center) <= 2.0:

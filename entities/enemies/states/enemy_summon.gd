@@ -8,7 +8,8 @@ class_name EnemySummon
 ## in the same room. Candidate cells are occupancy-checked against bodies and
 ## areas, so spawns never land inside props, entities, or the player.
 ## Composition — creature, effect, counts, cooldown, animation, sfx — is
-## configured per summoner. R-43 room markers supersede tile scanning.
+## configured per summoner. Room markers supersede tile scanning
+## (systemPatterns §Enemies).
 
 const CELL_NEIGHBORS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 ## Physics layers blocked for spawn placement: Player, Enemies, Environment,
@@ -21,7 +22,8 @@ const OCCUPANCY_RADIUS := 8.0
 @export var summoned_creature: PackedScene
 @export var summon_effect: PackedScene
 ## Seconds the materialize effect plays before the creature appears, so the
-## spawn is telegraphed instead of instant.
+## spawn is telegraphed instead of instant. Keep > 0: Timer.start falls back
+## to its 1.0 s default wait for 0.
 @export var spawn_delay := 0.5
 ## Search radius around the summoner, in tiles.
 @export var summon_radius := 5
@@ -174,9 +176,8 @@ func _get_valid_summon_positions(max_count: int, tilemap: TileMapLayer) -> Array
 			_enqueue_neighbors(cell, visited, frontier)
 
 	valid_positions.shuffle()
-	# Already shuffled: collecting the first max_count clears samples the
-	# same distribution the old filter-then-slice did, at one occupancy
-	# query per accepted cell instead of one per cell in the radius.
+	# Shuffled before slicing, so the first max_count sample the whole
+	# connected region; occupancy is queried only until the set fills.
 	var chosen: Array = []
 	for position in valid_positions:
 		if chosen.size() >= max_count:
