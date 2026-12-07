@@ -62,8 +62,7 @@ Unwalkable ≠ solid: carve nav without collision (water/pits) by adding the lay
 - Followers need half-cell margin (steer through walkable-verified cell centers) or slide-or-crash handling.
 - `local_to_map` floors boundary points into the +x/+y cell — verify the snapped cell against the layer (`get_cell_tile_data(cell) != null`).
 - A proximity waypoint window smaller than speed/turn-rate orbits; advance waypoints by projection past their plane.
-- `move_and_slide` on a projectile gives slide-vs-crash for free (impact steepness = velocity·normal).
-- `move_and_slide` projectiles need a collision shape on the scene root.
+- `move_and_slide` on a projectile gives slide-vs-crash for free (impact steepness = velocity·normal); projectiles need a collision shape on the scene root.
 - Long/forward-offset Area2D hitboxes detect walls early — keep damage hitboxes centered and small; let the body handle geometry.
 - NavigationAgent2D's internal cursor only advances when the follower approaches the cursor point — custom anchors require owning the raw `get_current_navigation_path()` list.
 - GDScript lambdas capture by value at creation; a freed captured object passes `null` and logs a capture error per call — poll freed lifetimes via `get_instance_id()` + `instance_from_id()`.
@@ -76,6 +75,9 @@ Unwalkable ≠ solid: carve nav without collision (water/pits) by adding the lay
 - `NavigationAgent2D.radius` is avoidance-only and does not affect pathfinding.
 - `Area2D.get_overlapping_areas()` pair cache can sit empty while shapes still overlap after runtime collision-layer toggles on the player body (i-frames) — stationary overlap re-creates no pair; level-triggered re-drive must read live geometry via `intersect_shape` (contact_hitbox pattern).
 - Freezing a state machine (`set_physics_process(false)`) does not stop body motion — `BaseEnemy._physics_process` integrates `velocity` itself; probes pinning an enemy must zero velocity and freeze body physics too.
+- 4.7.2 analyzer: a script override whose parameter count differs from its parent's is a Parse Error ("The function signature doesn't match the parent"); `--check-only --script` catches it (QA-7: the_sorceress.gd:79).
+- `AnimationPlayer.play()` with a new name on a paused player starts that animation at 0; `play()` applies no track values until the player is next processed.
+- A hard-native-typed var (`Node`, `CharacterBody2D`) may access script members — compiles, resolved at runtime.
 
 ## Tests
 - `tests/interaction_smoke.tscn` — headless regression suite (66 assertions; exit 0 = pass): interaction framework, dialogue stage flow, shipped-resource canary, prompt anchoring + tracking. Run: `Godot --headless --path . res://tests/interaction_smoke.tscn`

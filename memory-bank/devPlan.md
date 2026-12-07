@@ -41,9 +41,9 @@ D-9 convention (Godot docs + Game Programming Patterns "Service Locator"): `Glob
 | R-45 | M | Const-derivation pass | Runtime-derive cell-size/roster/projectile constants; per-entity values become exports |
 | R-46 | S | Tileset nav-polygon cleanup | Delete the dead painted nav polygons from `custom_dungeon.tres` (runtime bakes instead); optional bake debug draw |
 | D-10 | — | Enemy brain split threshold | Single shared state tree until an enemy-count/perf threshold justifies splitting chase/attack off |
-| D-9a | M | `Global.player` migration | Boss states (cast/curse/melee/slide_into/slide_away/stars/beam), enemy states (chase/pounce/retreat/idle — QA-0 X-1) |
+| D-9a | M | `Global.player` migration | Enemy states remaining: idle (QA-0 X-1) + pounce (its `enter()` reads the group); chase/retreat (QA-2/QA-4) and the boss states (QA-7) are migrated |
 | D-9b | S | `interactable.gd` layer check | `is_in_group("Player")` → collision-layer check |
-| D-9c | M | Vestigial tag strip | `"Enemies"` strip = 4 projectile scene tags + 5 boss-spawn `add_to_group` sites (no production reader); combatant-root tags stay (beam + probes consume — QA-0 X-2); exempt `enemy_attack.gd:148` volley tag (chase_probe arrow stages and the missile_probe spawn ledger consume it; redesign is QA-T's); `"health"` confirmed consumerless — strip; keep smoke stubs' `"Player"` |
+| D-9c | M | Vestigial tag strip | `"Enemies"` strip = 4 projectile scene tags + the boss-spawn `add_to_group` sites were stripped at QA-7 (no production reader); combatant-root tags stay (beam + probes consume — QA-0 X-2); exempt `enemy_attack.gd:148` volley tag (chase_probe arrow stages and the missile_probe spawn ledger consume it; redesign is QA-T's); `"health"` confirmed consumerless — strip; keep smoke stubs' `"Player"` |
 ## Content tracks — S- systems · E- enemies · W- descent slices · B- bosses
 Variants = new/modified attack + additional effects (S-2 when unparked) + shading — not config-only tints. Build order: S-1 → E-1 → S-4 → S-3 → S-5 → S-6 → S-7 (S-2 parked).
 | ID | Task | Notes |
@@ -75,7 +75,7 @@ Variants = new/modified attack + additional effects (S-2 when unparked) + shadin
 | B-2 | Skeleton Lord | AstroBob sheet |
 | B-3 | Archer King | AstroBob sheet |
 | B-4 | Nightborne | Art to be sourced — intake |
-| B-5 | Sorceress finale polish + rift passage | |
+| B-5 | Sorceress finale polish + rift passage | QA-7 parked: boss-spawner framework conformity — fixed-offset volleys without `spawn_point_clear`/`aim_line_clear` gating (missile muzzles, force waves, melee spread, stars, intervention light), beam damage routed through `player.combat` directly, the 4× curse-glyph phase warning carrying the slow effect; the Cast aim ray is wall-blind by design |
 | B-6 | Deity | 3-phase, cosmic arena; art to be sourced — intake |
 | D-3 | Dialogue & world content | More DialogueData stages/NPCs on the shipped resource format; Sorceress boss intro (dormancy + door flow removed in R-24); Knight taunt stages (escalating per tier via PlayerProgress flags) + deity summoning beat |
 | D-5 | Ally summons | Summonable allies fighting alongside the player (faction/targeting groundwork from the state-core/enemy frameworks); likely reuses E-1's lesser-skelly sheet — pick art serving both roles |
