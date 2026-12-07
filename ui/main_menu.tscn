@@ -31,11 +31,11 @@ scale = Vector2(0.25, 0.25)
 [node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer" unique_id=2084230433]
 layout_mode = 2
 
-[node name="Button" type="Button" parent="MarginContainer/VBoxContainer" unique_id=1314170878]
+[node name="PlayButton" type="Button" parent="MarginContainer/VBoxContainer" unique_id=1314170878]
 layout_mode = 2
 icon = ExtResource("2_v20y5")
 
-[node name="Button2" type="Button" parent="MarginContainer/VBoxContainer" unique_id=1854799450]
+[node name="QuitButton" type="Button" parent="MarginContainer/VBoxContainer" unique_id=1854799450]
 layout_mode = 2
 icon = ExtResource("3_utm4f")
 
@@ -45,5 +45,5 @@ position = Vector2(974, 587)
 scale = Vector2(2, 2)
 texture = ExtResource("2_xptpa")
 
-[connection signal="pressed" from="MarginContainer/VBoxContainer/Button" to="." method="_on_button_pressed"]
-[connection signal="pressed" from="MarginContainer/VBoxContainer/Button2" to="." method="_on_button_2_pressed"]
+[connection signal="pressed" from="MarginContainer/VBoxContainer/PlayButton" to="." method="_on_play_pressed"]
+[connection signal="pressed" from="MarginContainer/VBoxContainer/QuitButton" to="." method="_on_quit_pressed"]

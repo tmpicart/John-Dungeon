@@ -27,7 +27,8 @@ func roll(budget: int) -> Array[PackedScene]:
 func _affordable(budget: int) -> Array[PackedScene]:
 	var affordable: Array[PackedScene] = []
 	for scene in entries:
-		if _loot_value(scene) <= budget:
+		var value := _loot_value(scene)
+		if value > 0 and value <= budget:
 			affordable.append(scene)
 	return affordable
 

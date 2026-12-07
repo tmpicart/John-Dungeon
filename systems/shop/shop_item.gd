@@ -14,8 +14,3 @@ class_name ShopItem
 ## Applies the purchase to the buyer. Subclasses override.
 func grant(_player: Node2D) -> void:
 	push_warning("ShopItem.grant() not implemented by %s" % resource_name)
-
-
-## Extra availability gate beyond cost and max_purchases.
-func can_grant(_player: Node2D) -> bool:
-	return true

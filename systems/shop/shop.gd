@@ -82,10 +82,13 @@ func _build(data: ShopData) -> void:
 func _on_purchase_requested(item: ShopItem) -> void:
 	if item.max_purchases > 0 and _purchases.get(item, 0) >= item.max_purchases:
 		return
-	if not Global.player.inventory.spend_coins(item.cost):
+	var player := Global.player
+	if player == null:
+		return
+	if not player.inventory.spend_coins(item.cost):
 		_refresh_cards()
 		return
-	item.grant(Global.player)
+	item.grant(player)
 	_purchases[item] = _purchases.get(item, 0) + 1
 	_refresh_cards()
 

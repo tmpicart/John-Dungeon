@@ -1,8 +1,8 @@
 [gd_resource type="Resource" script_class="LootTable" load_steps=4 format=3]
 
-[ext_resource type="Script" path="res://systems/loot/loot_table.gd" id="1_table"]
-[ext_resource type="PackedScene" path="res://entities/interactables/pickups/coin.tscn" id="2_coin"]
-[ext_resource type="PackedScene" path="res://entities/interactables/pickups/potion.tscn" id="3_potion"]
+[ext_resource type="Script" uid="uid://dugijbi3d20n8" path="res://systems/loot/loot_table.gd" id="1_table"]
+[ext_resource type="PackedScene" uid="uid://cqbfd3ribv0bg" path="res://entities/interactables/pickups/coin.tscn" id="2_coin"]
+[ext_resource type="PackedScene" uid="uid://cs5nstle380af" path="res://entities/interactables/pickups/potion.tscn" id="3_potion"]
 
 [resource]
 script = ExtResource("1_table")

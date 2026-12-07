@@ -23,9 +23,9 @@ var _armed_frame := 0
 var _typing_tween: Tween
 
 @onready var _box: Panel = $Box
-@onready var _portrait: TextureRect = $Box/portrait
-@onready var _text: RichTextLabel = $Box/text
-@onready var _continue_hint: Label = $Box/hint
+@onready var _portrait: TextureRect = $Box/Portrait
+@onready var _text: RichTextLabel = $Box/Text
+@onready var _continue_hint: Label = $Box/Hint
 
 
 func _process(_delta: float) -> void:

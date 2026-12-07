@@ -53,7 +53,7 @@ func _refresh_registration() -> void:
 
 
 func _on_body_entered(body: Node2D) -> void:
-	if not body.is_in_group("Player"):
+	if not _is_player(body):
 		return
 	_in_range = true
 	if auto_pickup:
@@ -63,10 +63,16 @@ func _on_body_entered(body: Node2D) -> void:
 
 
 func _on_body_exited(body: Node2D) -> void:
-	if not body.is_in_group("Player"):
+	if not _is_player(body):
 		return
 	_in_range = false
 	_refresh_registration()
+
+
+## Contact identity is collision layer 1; groups stay broadcast-only (D-9).
+func _is_player(body: Node2D) -> bool:
+	var collider := body as CollisionObject2D
+	return collider != null and collider.get_collision_layer_value(1)
 
 
 func _exit_tree() -> void:
@@ -106,7 +112,7 @@ func _collect_sprites(root: Node, into: Array[Sprite2D]) -> void:
 			# UI subtrees (dialogue boxes, shops) never contribute to
 			# the world anchor, however they are parented.
 			continue
-		if child is Sprite2D and child.is_visible_in_tree():
+		if child is Sprite2D and child.texture != null and child.is_visible_in_tree():
 			into.append(child)
 		_collect_sprites(child, into)
 

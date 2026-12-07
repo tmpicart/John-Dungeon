@@ -8,8 +8,8 @@ const TITLE_TEXTURES: Array[Texture2D] = [
 func _ready() -> void:
 	$TitleCard.texture = TITLE_TEXTURES.pick_random()
 
-func _on_button_pressed() -> void:
+func _on_play_pressed() -> void:
 	get_tree().change_scene_to_file("res://levels/test_room.tscn")
 
-func _on_button_2_pressed() -> void:
+func _on_quit_pressed() -> void:
 	get_tree().quit()

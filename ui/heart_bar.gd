@@ -1,13 +1,13 @@
 extends HBoxContainer
 
-var _last_hp := 0
+const HEART_SCENE := preload("res://ui/heart.tscn")
 
-@onready var heart_scene = preload("res://ui/heart.tscn")
+var _last_hp := 0
 
 ## Resizes the bar to max_hp in either direction and repaints it.
 func set_max_health(max_hp: int):
 	while get_child_count() < max_hp:
-		add_child(heart_scene.instantiate())
+		add_child(HEART_SCENE.instantiate())
 	for heart in get_children().slice(max_hp):
 		heart.queue_free()
 	update(_last_hp)

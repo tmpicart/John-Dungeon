@@ -48,7 +48,8 @@ func _make_area(prompt_text: String, offset: Vector2) -> Interactable:
 
 func _run() -> void:
 	var manager: Node2D = get_node("/root/InteractionManager")
-	var player := Node2D.new()
+	var player := CharacterBody2D.new()
+	player.collision_layer = 1
 	player.add_to_group("Player")
 	add_child(player)
 
