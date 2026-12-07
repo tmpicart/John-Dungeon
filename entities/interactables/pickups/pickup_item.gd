@@ -8,7 +8,10 @@ class_name PickupItem
 signal settled
 
 const _MIN_BOUNCE_POP := 30.0
-const _ENVIRONMENT_MASK := NavBaker.EXCLUSION_MASK
+## Solid-ground query mask: the Environment layer bit. Deliberately not
+## NavBaker.EXCLUSION_MASK — unwalkable-but-passable carve layers (water,
+## pits) must not read as blocked landing ground.
+const _ENVIRONMENT_MASK := 1 << 2
 const _MAX_LANDING_ROLLS := 6
 const _REST_SLACK := 2.0
 const _EDGE_CLEARANCE := 4.0
