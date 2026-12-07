@@ -1,7 +1,7 @@
 # Quality Audit — Whole-Codebase Program
 
 > **Purpose:** Restore and enforce consistent professional code quality, logic, and convention conformance across the whole codebase — not only anti-drift of the auto-compaction era.
-> **Execution model:** In parts. One segment at a time (vertical): Part 1 audit → Part 2 review/plan → Part 3 fix, then the segment leaves this log. Segments never run in parallel; no segment advances without the user's route decisions.
+> **Execution model:** In parts. One segment at a time (vertical): Part 1 audit → Part 2 review/plan → Part 3 fix, then the segment leaves this log. Segments never run in parallel; no segment advances without the user's route decisions. Route decisions are made by the PLAN cards per user decision 2026-12-06 (standing default: route (a) = the local fix; park anything without one); branch review of `qa-autonomy` replaces per-plan approval.
 > **Expiry (one-off working log):** Delete this file at program completion — durable engine facts land in `techContext.md`, conventions in `systemPatterns.md`, history in `progress.md`.
 
 ## Prime directive
@@ -36,7 +36,7 @@ Implement the chosen plan on the user's go. Intent: functionality remains unchan
 | QA-1 | Nav foundation: `nav_baker.gd` + nav/level_nav/scene probes | closed 2026-10-15 |
 | QA-2 | Enemy movement/combat states + chase probe family | closed 2026-10-15 |
 | QA-3 | Projectiles & reflect (magic_missile, volley_report, player_combat) + missile_probe | closed 2026-12-06 |
-| QA-4 | Necromancer & summon loop (retreat/standoff, ledger) + retreat/room_spawn probes | pending |
+| QA-4 | Necromancer & summon loop (retreat/standoff, ledger) + retreat/room_spawn probes | planned 2026-12-06 |
 | QA-5 | Doors, z-bands, level scenes | pending |
 | QA-6 | Player subsystem (movement, inventory, states, shield, camera) | pending |
 | QA-7 | Boss — Sorceress states | pending |
@@ -136,6 +136,41 @@ Standing notes (QA-3; no code here):
 
 ### Landed
 All 20 plan steps as specified · magic_missile 315 → 308 non-blank · missile_probe 990 lines (gdlint cap 1000). The fix-plan step list is removed here — git history on `qa-autonomy` carries it. Outstanding user-side checks: verify arcane_arrow.tscn's `area_entered` connection and energy_star.tscn's node renames in the editor; playtest the arrow back-hit/torso consume and the_sorceress phase-2 star volley (the scene boot was outside the recorded gate).
+
+## QA-4 - plan (2026-12-06)
+
+Audit of the 9 segment files complete (Part 1 depth: logic + crash paths, the X-5 exit-safety lens on enemy_retreat/enemy_summon per the segment mandate, convention conformance vs systemPatterns/techContext, engine fit vs the pinned 4.7.2 facts, drift + probe hygiene). QA-0 triage consumed here: X-5 → enemy_summon:121 (below); X-1/D-9a — enemy_retreat already reads `Global.player` (the row's retreat mention is over-coverage, as X-1 itself noted); X-2 — necromancer.tscn's `"Enemies"` root tag is a sanctioned combatant tag. Route decisions delegated to this card (2026-12-06 standing default): (a) = the local fix, park anything without one. Summon caps and panic reflexes ship as-is (2026-10-14 playtest verdict) — no behavior tuning in this segment; every routed fix is crash-path hardening or dead-weight removal with observable behavior unchanged.
+
+### Findings
+- [M] enemy_summon.gd:121 — the 0.5 s telegraph awaits a tree-owned `SceneTreeTimer`; a summoner freed inside the window (room teardown, restart, quit — kill()'s 0.85 s death animation normally outraces the telegraph, an external free does not) drops the resume into a dead instance → "class instance is gone" error (X-5/X-7 class; QA-2 precedent: the post-await guard cannot run in the fatal case, so :122's `is_instance_valid` check is unreachable exactly when it matters). Routes: (a) state-owned one-shot Timer per telegraph, `timeout` → `_materialize(position, creature)` bound callable + timer self-free (the `_summon_cooldown` / curse_glyph pattern — nothing outlives the node; dead-summoner-cancels kept; materialization timing identical) (b) leave — debug-error-only class. Decision: (a)
+- [M] enemy_retreat.gd:108-119 — enter() dereferences the cached `player` unconditionally (`_pick_escape_route` → :223/:308); a null player at entry (`Global.player` re-resolves a freed player to null) crashes enter mid-transition and strands the state — physics_update's :126 guard then holds the body on chase's last velocity (drift). QA-2 closed the identical chase class (connect first so exit()'s unconditional disconnect stays valid, then a null-player bail). Routes: (a) mirror the chase guard after the connect — null player → `transition_to(chase_state)` (chase's own guard terminals the case in idle) (b) leave. Decision: (a)
+- [M] tests/retreat_probe.gd:92-93 + 7 rebake settles (:160,:230,:312,:373,:427,:485,:537) — fixed `FRAMES_TO_SETTLE = 5` waits after each `NavBaker.bake` carry the QA-1 flake class: region-to-map registration lands on a later sync frame than the region node's creation, so scorer queries on an empty map false-fail stages (QA-1 observed the identical race at baseline; nav_probe now polls). Routes: (a) port the mesh-readiness poll (`map_get_closest_point` ≤ 2 px at a known on-mesh cell, frame-capped — the nav_probe.gd:113-124 shape) after every bake (b) leave. Decision: (a)
+- [L] enemy_summon.gd:4-6,136-137 — doc drift: the flood-fill is described as "bounded by summon_radius, so summons stay in the same room"; the radius (:150) filters only the accepted spawn list — exploration runs the whole connected summonable region, and same-room comes from summonable connectivity (walls), not the radius. Routes: (a) reword the class doc + the function doc (b) leave. Decision: (a)
+- [L] necromancer.tscn:243-254 — the Walk animation ships an empty value track (times/values empty, target `Sprite2D:frame`); the real keys live on the frame_coords track. Unique in entities/ (repo grep). Routes: (a) delete the dead track, renumber tracks/1 → tracks/0 (scene text edit) (b) leave. Decision: (a)
+- [L] summon_effect.tscn:38 — baked `position = (0, -13)` is unreachable: both consumers (enemy_summon.gd:119 and the Sorceress's shared EnemySummon path via boss_summon.gd) assign `global_position` right after `add_child`, same frame. Routes: (a) drop to the origin — no visual delta, the spawner-owned placement is the only placement (b) keep + document. Decision: (a)
+- [L] tests/retreat_probe.gd:29-30 — `const BLOCKER_MASK := 1 << 2` re-declares the Environment bit; both sibling probes alias it (`NavBaker.EXCLUSION_MASK` — nav_probe.gd:35, level_nav_probe.gd:44; QA-1's rename) and QA-3 flagged the same re-declaration class in magic_missile. Routes: (a) alias `NavBaker.EXCLUSION_MASK` (b) keep. Decision: (a)
+- [L] necromancer.tscn:449 — `summon_sfx` ships streamless while both summon states wire it (:373,:384) — casts are silent by unfulfilled intent, not a wiring defect: no candidate stream exists anywhere in the scene (unlike QA-2's slime_red explode_sfx, where an authored randomizer sat unassigned). The also-empty attack_sfx matches the archer's shipped-silent precedent. Routes: (a) pick + assign a stream — a content choice, outside the delegated default (b) park to D-7 (the audio design pass). Decision: parked to D-7
+
+Clean files: summon_effect.gd (play-once in _ready + await on its own child's `animation_finished` — dies together with the node, no X-5 exposure); room_spawn_probe.gd/.tscn (diagnostic contract documented, always exits 0; no nav dependency — its waits gate physics registration, not nav sync; reuses `BaseEnemy.SPAWN_CLEARANCE_PX` / `AIM_BLOCKING_MASK` instead of re-declaring); retreat_probe.tscn / room_spawn_probe.tscn (trivial script holders). gdlint: all five .gd files clean at baseline.
+
+### Fix plan
+1. enemy_summon.gd:109-135 — restructure `_spawn_summon`: keep reserve + effect spawn; replace the `create_timer` await with a state-owned one-shot `Timer` (`timeout.connect(_materialize.bind(position, creature))`, then `timeout.connect(telegraph.queue_free)`; `start(spawn_delay)` — connection order runs materialize before the free). New `_materialize(position, creature)`: `release_pending_summon()` → `is_dead` cancel → `_is_position_clear` skip → instantiate + add_child + `register_summon` + `global_position` (current order preserved). Drop the :122 `is_instance_valid` guard (the state dies with its enemy — unreachable). Update the :109-111 docstring to the timer-driven contract (dead summoner cancels via node teardown).
+2. enemy_summon.gd:4-10,136-137 — reword the flood-fill docs: the radius bounds the accepted spawn list; summonable connectivity keeps spawns in the room.
+3. enemy_retreat.gd:116-119 — after the `velocity_computed` connect, bail on a null player to `chase_state`, carrying the QA-2 chase-guard comment (connect precedes the bail so exit()'s unconditional disconnect stays valid; chase's guard terminals the case in idle).
+4. necromancer.tscn:243-254 — delete the empty Walk value track and renumber tracks/1 → tracks/0.
+5. summon_effect.tscn:38 — remove the position override line (node returns to origin default).
+6. retreat_probe.gd:31 — `FRAMES_TO_SETTLE` → `NAV_READY_TIMEOUT_FRAMES := 240` (nav_probe parity); add `_wait_nav_ready() -> bool` polling `map_get_closest_point` ≤ 2 px at the center floor cell (8,5 — no stage blocker covers it).
+7. retreat_probe.gd — replace all 8 post-bake fixed settles (1 initial + 7 rebakes) with `_check(await _wait_nav_ready(), "mesh live after bake")`, bailing the stage on false like the null-bake checks do.
+8. retreat_probe.gd:29-30 — `const BLOCKER_MASK := NavBaker.EXCLUSION_MASK`.
+9. Gates — gdlint on the touched .gd (enemy_summon.gd, enemy_retreat.gd, retreat_probe.gd; baseline all clean), then:
+   powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\Silent\Documents\Code\John-Dungeon-qa\qa_gate.ps1" -BaseRef qa-autonomy -Probes retreat,room_spawn,smoke
+   The retreat/room_spawn probes instantiate necromancer.tscn and the summon effect headlessly, so they are the scene-edit boot gate; smoke adds the regression suite. No step above is feel-affecting (crash-path hardening + dead weight only); user playtest optional.
+
+Standing notes (QA-4; no code here):
+- X-5 lens result: enemy_retreat carries no tree-owned timer awaits (its flows ride base_enemy's token-guarded animation machinery — QA-2-owned); enemy_summon:121 was the segment's only tree-timer site (fixed above); summon_effect awaits its own child's animation_finished (dies together — safe).
+- D-9a — retreat already reads `Global.player`; the row's retreat mention is over-coverage (X-1 recorded the same). The row update belongs to the D-9a batch, not this segment.
+- Summon tile scanning + the legacy TileMapLayer walk (`_find_tilemap_layer`) are recorded pending migration (systemPatterns; devPlan W-1 room markers) — verified, not extended.
+- the_sorceress.tscn consumes summon_effect.tscn through the shared EnemySummon spawn path — step 5 is invisible to her summons too (same overwrite). Boss-side summon patterns remain QA-7's.
 
 ## Cross-cutting findings (parked → resolved in QA-X)
 - X-1 [M] D-9a gap — enemy_idle.gd:31 reads the `"Player"` group (the plan names chase/pounce/retreat only); its cached ref also never re-resolves after a player free. Routes: (a) extend D-9a scope, migrate in batch (b) migrate now in QA-0. Decision: (a) — D-9a row updated in devPlan
