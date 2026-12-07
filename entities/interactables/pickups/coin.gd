@@ -13,6 +13,6 @@ func _ready() -> void:
 func _on_interact() -> void:
 	coin_sfx.play()
 	sprite.hide()
-	Global.player.inventory.add_coin(1)
+	Global.player.inventory.add_coin(loot_value)
 	await coin_sfx.finished
 	queue_free()

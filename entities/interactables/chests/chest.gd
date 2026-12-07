@@ -67,7 +67,10 @@ func _show_warning() -> void:
 	var prompt := interaction_area.prompt
 	interaction_area.prompt = LOCKED_PROMPT
 	InteractionManager.refresh_prompt()
-	await get_tree().create_timer(MESSAGE_TIME).timeout
+	get_tree().create_timer(MESSAGE_TIME).timeout.connect(_restore_prompt.bind(prompt))
+
+
+func _restore_prompt(prompt: String) -> void:
 	# A second failed attempt inside the window already re-flashed; only clear
 	# while the message is still showing.
 	if interaction_area.prompt == LOCKED_PROMPT:

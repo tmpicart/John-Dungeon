@@ -7,13 +7,13 @@ class_name PickupItem
 
 signal settled
 
-const MIN_BOUNCE_POP := 30.0
-const ENVIRONMENT_MASK := 4
+const _MIN_BOUNCE_POP := 30.0
+const _ENVIRONMENT_MASK := NavBaker.EXCLUSION_MASK
 const _MAX_LANDING_ROLLS := 6
 const _REST_SLACK := 2.0
 const _EDGE_CLEARANCE := 4.0
 
-@export var sprite_path: NodePath = ^"../Sprite2D"
+@export var sprite_path: NodePath = ^"Sprite2D"
 @export var bob_height := 1.5
 @export var bob_time := 0.8
 @export var loot_tier := 0
@@ -86,7 +86,7 @@ func _launch(strength: float, angle_center: float, angle_spread: float) -> void:
 			var reach := 1.0
 			var power := 1.0
 			var decayed := pop
-			while decayed > MIN_BOUNCE_POP:
+			while decayed > _MIN_BOUNCE_POP:
 				power *= term
 				reach += power
 				decayed *= bounce_damping
@@ -121,7 +121,7 @@ func _process(delta: float) -> void:
 		return
 # Ground contact: bounce on the fall speed or settle.
 	_height = 0.0
-	if -_height_velocity > MIN_BOUNCE_POP:
+	if -_height_velocity > _MIN_BOUNCE_POP:
 		_height_velocity = -_height_velocity * bounce_damping
 		_velocity *= ground_friction
 		if _sprite != null:
@@ -135,7 +135,7 @@ func _process(delta: float) -> void:
 func _is_free(global_pos: Vector2) -> bool:
 	var params := PhysicsPointQueryParameters2D.new()
 	params.position = global_pos
-	params.collision_mask = ENVIRONMENT_MASK
+	params.collision_mask = _ENVIRONMENT_MASK
 	return get_world_2d().direct_space_state.intersect_point(params, 1).is_empty()
 
 

@@ -1,10 +1,10 @@
 [gd_scene load_steps=8 format=3]
 
-[ext_resource type="Script" path="res://entities/interactables/altar/altar.gd" id="1_altar"]
+[ext_resource type="Script" uid="uid://cb1011riw3bas" path="res://entities/interactables/altar/altar.gd" id="1_altar"]
 [ext_resource type="Script" uid="uid://cf2nc2svds67j" path="res://systems/interaction/interactable.gd" id="2_inter"]
-[ext_resource type="Texture2D" path="res://assets/hud/plus.png" id="3_plus"]
+[ext_resource type="Texture2D" uid="uid://dl3rfaq5der53" path="res://assets/hud/plus.png" id="3_plus"]
 [ext_resource type="PackedScene" path="res://systems/shop/shop.tscn" id="4_shop"]
-[ext_resource type="Resource" path="res://systems/shop/altar_shop.tres" id="5_shopdata"]
+[ext_resource type="Resource" uid="uid://b47gdcn8umag8" path="res://systems/shop/altar_shop.tres" id="5_shopdata"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_area"]
 size = Vector2(48, 32)
@@ -22,6 +22,8 @@ scale = Vector2(3, 3)
 texture = ExtResource("3_plus")
 
 [node name="StaticBody2D" type="StaticBody2D" parent="."]
+collision_layer = 4
+collision_mask = 3
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]
 shape = SubResource("RectangleShape2D_body")

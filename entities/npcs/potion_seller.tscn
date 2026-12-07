@@ -15,7 +15,7 @@ height = 18.0
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_yu8ye"]
 size = Vector2(12, 18)
 
-[node name="Potion Seller" type="Node2D" unique_id=1564657897]
+[node name="PotionSeller" type="Node2D" unique_id=1564657897]
 z_index = 3
 script = ExtResource("1_pxott")
 dialogue = ExtResource("7_dlg")
@@ -44,6 +44,6 @@ prompt = "Talk"
 position = Vector2(0, 13)
 shape = SubResource("RectangleShape2D_yu8ye")
 
-[node name="NPC Dialog" parent="." unique_id=1948061873 instance=ExtResource("4_lbb0m")]
+[node name="Dialog" parent="." unique_id=1948061873 instance=ExtResource("4_lbb0m")]
 
 [node name="Shop" parent="." unique_id=1824583622 instance=ExtResource("5_shop")]

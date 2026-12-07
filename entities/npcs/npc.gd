@@ -7,7 +7,7 @@ extends Node2D
 @export var shop_data: ShopData
 
 @onready var interaction_area: Interactable = $InteractionArea
-@onready var dialog: CanvasLayer = $"NPC Dialog"
+@onready var dialog: CanvasLayer = $Dialog
 @onready var shop: CanvasLayer = get_node_or_null("Shop")
 
 

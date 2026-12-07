@@ -11,7 +11,7 @@ size = Vector2(120, 120)
 [sub_resource type="CircleShape2D" id="CircleShape2D_uvggd"]
 radius = 230.868
 
-[node name="chest" type="Node2D" unique_id=2010586381]
+[node name="Chest" type="Node2D" unique_id=2010586381]
 scale = Vector2(0.06, 0.06)
 script = ExtResource("1_fwwkf")
 requires_key = true

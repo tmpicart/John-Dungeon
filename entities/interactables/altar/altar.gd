@@ -5,7 +5,7 @@ extends Node2D
 @export var shop_data: ShopData
 
 @onready var interaction_area: Interactable = $InteractionArea
-@onready var shop = $Shop
+@onready var shop: CanvasLayer = $Shop
 
 
 func _ready() -> void:

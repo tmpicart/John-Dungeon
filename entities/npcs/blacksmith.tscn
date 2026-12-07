@@ -44,6 +44,6 @@ prompt = "Talk"
 position = Vector2(0, 13)
 shape = SubResource("RectangleShape2D_uixec")
 
-[node name="NPC Dialog" parent="." unique_id=1580255564 instance=ExtResource("3_54wft")]
+[node name="Dialog" parent="." unique_id=1580255564 instance=ExtResource("3_54wft")]
 
 [node name="Shop" parent="." unique_id=597853963 instance=ExtResource("4_shop")]

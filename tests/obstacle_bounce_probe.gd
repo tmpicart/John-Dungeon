@@ -1,7 +1,10 @@
 extends Node2D
+
 ## Deterministic regression: loot scattered straight into obstacle bricks
 ## must settle on free ground, never inside an occupied cell. Seeded
-## sweep over several scatter rolls in one process. Exit 0 = pass.
+## sweep over several scatter rolls in one process. Run:
+## Godot_v4.7.2-stable_win64.exe --headless --path . res://tests/obstacle_bounce_probe.tscn
+## Exit 0 = pass.
 
 const SCATTER_STRENGTH := 60.0
 const ITERATIONS := 6

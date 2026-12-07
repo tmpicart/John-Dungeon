@@ -24,7 +24,7 @@ func _on_interact() -> void:
 func _play_taunt() -> void:
 	if boss_taunt == null:
 		return
-	var player := Global.player
+	var player: Node2D = Global.player
 	if player == null:
 		return
 	# The key frees itself below, so the box lives in the current scene.
