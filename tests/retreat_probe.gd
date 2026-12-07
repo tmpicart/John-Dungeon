@@ -27,8 +27,12 @@ const CELL_SIZE := 16
 const ROOM_COLUMNS := 16
 const ROOM_ROWS := 10
 ## Environment layer: blocker bodies carve their outlines into the bake.
-const BLOCKER_MASK := 1 << 2
-const FRAMES_TO_SETTLE := 5
+const BLOCKER_MASK := NavBaker.EXCLUSION_MASK
+## Region-to-map registration lands on a later sync frame than the region
+## node's creation; queries before it see an empty map and false-fail the
+## scorer stages (the QA-1 race — nav_probe polls the same). Cap for the
+## mesh-readiness poll after each bake.
+const NAV_READY_TIMEOUT_FRAMES := 240
 const ARCHER_SCENE := "res://entities/enemies/arcane_archer/arcane_archer.tscn"
 const NECROMANCER_SCENE := "res://entities/enemies/necromancer/necromancer.tscn"
 const FLAIL_SKELETON_SCENE := \
@@ -89,8 +93,10 @@ func _run() -> void:
 	_check(nav_layer != null, "bake produced the GeneratedNav layer")
 	if nav_layer == null:
 		return
-	for i in FRAMES_TO_SETTLE:
-		await get_tree().physics_frame
+	var mesh_live := await _wait_nav_ready()
+	_check(mesh_live, "mesh live after bake")
+	if not mesh_live:
+		return
 
 	_spawn_player()
 	Global.player = _player
@@ -157,8 +163,10 @@ func _stage_cornered() -> void:
 	_check(nav_layer != null, "rebake with corridor walls")
 	if nav_layer == null:
 		return
-	for i in FRAMES_TO_SETTLE:
-		await get_tree().physics_frame
+	var mesh_live := await _wait_nav_ready()
+	_check(mesh_live, "mesh live after bake")
+	if not mesh_live:
+		return
 
 	var archer := await _spawn_enemy(ARCHER_SCENE, Vector2(50, 80))
 	_player.global_position = Vector2(220, 80)
@@ -227,8 +235,10 @@ func _stage_obstacle_hop() -> void:
 	_check(nav_layer != null, "rebake with back wall")
 	if nav_layer == null:
 		return
-	for i in FRAMES_TO_SETTLE:
-		await get_tree().physics_frame
+	var mesh_live := await _wait_nav_ready()
+	_check(mesh_live, "mesh live after bake")
+	if not mesh_live:
+		return
 
 	var archer := await _spawn_enemy(ARCHER_SCENE, Vector2(128.0, 80.0))
 	var sprite: Sprite2D = archer.get_node("Sprite2D")
@@ -309,8 +319,10 @@ func _stage_hit_retreat() -> void:
 	_check(nav_layer != null, "rebake open room")
 	if nav_layer == null:
 		return
-	for i in FRAMES_TO_SETTLE:
-		await get_tree().physics_frame
+	var mesh_live := await _wait_nav_ready()
+	_check(mesh_live, "mesh live after bake")
+	if not mesh_live:
+		return
 
 	var necro := await _spawn_enemy(NECROMANCER_SCENE, Vector2(128, 80))
 	# The hit-retreat path is staged alone: the panic summon would play
@@ -370,8 +382,10 @@ func _stage_firing_reposition() -> void:
 	_check(nav_layer != null, "rebake with overhang wall")
 	if nav_layer == null:
 		return
-	for i in FRAMES_TO_SETTLE:
-		await get_tree().physics_frame
+	var mesh_live := await _wait_nav_ready()
+	_check(mesh_live, "mesh live after bake")
+	if not mesh_live:
+		return
 
 	var necro := await _spawn_enemy(NECROMANCER_SCENE, Vector2(128, 96))
 	var attack_state: EnemyAttack = necro.get_node("State Control/EnemyAttack")
@@ -424,8 +438,10 @@ func _stage_standoff_cooldown() -> void:
 	_check(nav_layer != null, "rebake open room")
 	if nav_layer == null:
 		return
-	for i in FRAMES_TO_SETTLE:
-		await get_tree().physics_frame
+	var mesh_live := await _wait_nav_ready()
+	_check(mesh_live, "mesh live after bake")
+	if not mesh_live:
+		return
 
 	_player.global_position = Vector2(248, 128)
 	var necro := await _spawn_enemy(NECROMANCER_SCENE, Vector2(128, 80))
@@ -482,8 +498,10 @@ func _stage_pocket_fallback() -> void:
 	_check(nav_layer != null, "rebake with pocket walls")
 	if nav_layer == null:
 		return
-	for i in FRAMES_TO_SETTLE:
-		await get_tree().physics_frame
+	var mesh_live := await _wait_nav_ready()
+	_check(mesh_live, "mesh live after bake")
+	if not mesh_live:
+		return
 
 	var necro := await _spawn_enemy(NECROMANCER_SCENE, Vector2(60, 52))
 	var chase := _chase_state(necro)
@@ -534,8 +552,10 @@ func _stage_summon_cap() -> void:
 	_check(nav_layer != null, "rebake open room")
 	if nav_layer == null:
 		return
-	for i in FRAMES_TO_SETTLE:
-		await get_tree().physics_frame
+	var mesh_live := await _wait_nav_ready()
+	_check(mesh_live, "mesh live after bake")
+	if not mesh_live:
+		return
 
 	# Earlier stages can leave stray summons behind (a summon roll inside
 	# the pocket or standoff stage materializes them, and teardown only
@@ -747,6 +767,20 @@ func _force_chase(enemy: BaseEnemy) -> void:
 func _current_state(enemy: BaseEnemy) -> State:
 	var control: StateControl = enemy.get_node("State Control")
 	return control.current_state
+
+
+## True once the baked mesh answers at the center floor cell (8,5 — no
+## stage blocker covers it): the nav_probe readiness poll, guarding the
+## region-to-map sync race after every bake.
+func _wait_nav_ready() -> bool:
+	var map: RID = get_viewport().get_world_2d().navigation_map
+	var center: Vector2 = _floor_layer.map_to_local(Vector2i(8, 5))
+	for i in NAV_READY_TIMEOUT_FRAMES:
+		var closest := NavigationServer2D.map_get_closest_point(map, center)
+		if closest.distance_to(center) <= 2.0:
+			return true
+		await get_tree().physics_frame
+	return false
 
 
 func _wait_until(predicate: Callable, budget: float) -> bool:
