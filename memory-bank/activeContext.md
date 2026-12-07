@@ -8,6 +8,7 @@ Development phase — charter: `projectbrief.md` §Current Phase; task order: `d
 ## Just Landed
 - Quality-audit program closed (2026-12-07): QA-3..QA-9, QA-4 verify, QA-T, QA-X shipped on `qa-autonomy`; closing spot-checks clean
 - Branch review + lint hygiene (2026-12-07): the run's corpse-swing fix was flush-unsafe — `Weapon.disable_hitbox` defers the shape toggle now; pickup ground mask decoupled from the nav carve mask; whitespace/comment/engine-warning lint cleared
+- Interaction bounds-cache hardening (2026-12-07): prompt-anchor opaque-bounds cache keyed per scanned window (origin + frame size); region sprites scan the region origin; grid division resolved by `floori`, warning suppression dropped
 
 ## Next Up
 1. Restart the Godot editor: the class cache lacks `TheSorceress` (branch checked out while the editor ran) — all 12 boss scripts fail to parse until it rescans
