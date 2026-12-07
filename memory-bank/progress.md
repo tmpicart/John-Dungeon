@@ -56,3 +56,4 @@ Migration complete: frameworks R-01..R-33 landed; current lead and task order: `
 
 - 2026-12-06 | qa | QA-6 player subsystem closed: camera/death X-5 timer conversions, corpse-swing hitbox fix, gdlint 28 → 0 repo-wide clean; no behavior change; gates green.
 - 2026-12-06 | qa | QA-7 boss closed: parse fix revives the Sorceress script, corpse machine freeze, 12 X-5 timer conversions, slide twins merged; gates green.
+- 2026-12-07 | qa | QA-8 systems & UI closed: D-9b layer check, X-7 nav-bake guard, tutorial [Shift] fix, node renames, loot zero-value guard; no behavior change; gates green.
