@@ -58,3 +58,4 @@ Migration complete: frameworks R-01..R-33 landed; current lead and task order: `
 - 2026-12-06 | qa | QA-7 boss closed: parse fix revives the Sorceress script, corpse machine freeze, 12 X-5 timer conversions, slide twins merged; gates green.
 - 2026-12-07 | qa | QA-8 systems & UI closed: D-9b layer check, X-7 nav-bake guard, tutorial [Shift] fix, node renames, loot zero-value guard; no behavior change; gates green.
 - 2026-12-07 | qa | QA-9 pickups/interactables/NPCs/props closed: altar blocker [H] layer fix, chest X-5 timer twin, renames + uid pass; no behavior change; probes green.
+- 2026-12-07 | qa | QA-4 verify closed: probe nav-ready wait order, retreat handoff guard, summon docs, retreat doc rows, D-7 park; no behavior change; gates green.

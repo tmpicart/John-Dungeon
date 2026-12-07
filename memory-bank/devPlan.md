@@ -78,5 +78,5 @@ Variants = new/modified attack + additional effects (S-2 when unparked) + shadin
 | B-6 | Deity | 3-phase, cosmic arena; art to be sourced — intake |
 | D-3 | Dialogue & world content | More DialogueData stages/NPCs on the shipped resource format; Sorceress boss intro (dormancy + door flow removed in R-24); Knight taunt stages (escalating per tier via PlayerProgress flags) + deity summoning beat |
 | D-5 | Ally summons | Summonable allies fighting alongside the player (faction/targeting groundwork from the state-core/enemy frameworks); likely reuses E-1's lesser-skelly sheet — pick art serving both roles |
-| D-7 | Audio | Complete sound and music design pass; player walk_sfx (character.tscn:790) is an empty, unplayed footsteps slot — wire it with a stream or delete it (QA-6) |
+| D-7 | Audio | Complete sound and music design pass; player walk_sfx (character.tscn:790) is an empty, unplayed footsteps slot — wire it with a stream or delete it (QA-6); necromancer summon_sfx (necromancer.tscn:437) is streamless while both summon states wire it — pick a stream or drop the wiring (QA-4) |
 | D-8 | Lighting & VFX | Item glows, projectile light budget, room mood lighting (boss-key glow explored and shelved 2026-09-06) |
