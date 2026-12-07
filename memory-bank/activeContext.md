@@ -6,13 +6,14 @@
 Development phase — charter: `projectbrief.md` §Current Phase; task order: `devPlan.md`.
 
 ## Just Landed
-- F-13 compensation aborted (2026-11-01): enemy-side capsule + reach extension passed staged probes but did not hold in real-chase play; all edits reverted, working tree clean at HEAD (QA-10's commits 07fc387/8924afc stand)
-- Root cause: the player breaks the perspective-geometry convention — body circle lifted (0,−2), round hurtbox = movement twin — manufacturing the north dead zone; debug palette drift found alongside (player hurtbox reads red) → F-14 registered
+- QA-3 projectiles & reflect closed (2026-12-06): all 20 plan steps landed; gdlint + missile/smoke/chase probes green (the qa_gate parse step false-fails on autoload-referencing files — proven instrument artifact, fact in techContext); behavior changes user-approved: arrow mirrors the missile's consume contract, glyph layer 0
+- Changes uncommitted — Kanban commits on qa-autonomy
+- Outstanding user checks: arcane_arrow.tscn connection + energy_star.tscn renames in the editor; playtest arrow back-hit consume + phase-2 star volley
 
 ## Next Up
 1. F-14 player perspective-geometry conformity + debug palette standard; verify the north approach in real chase, not staged poses (staged probes passed while play failed)
 2. F-13 unpark: green-slime contact surface redone against the conformant player
-3. QA-3 projectiles & reflect — next audit segment
+3. QA-4 necromancer & summon loop — next audit segment
 4. QA-2 playtest leftovers: red-slime explosion sfx + pounce suicide check
 
 ## Pointers

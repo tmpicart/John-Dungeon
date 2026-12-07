@@ -3,7 +3,7 @@
 ## Open Decisions
 | Topic | Status | Next look |
 |---|---|---|
-| Aim controller model | Decided: direction + soft lock (no reticle) | Revisit at F-3 (straight-launch reflect) |
+| Aim controller model | Decided: direction input; the lock is the missile's cone-seek (no reticle) | Revisit at F-3 (straight-launch reflect) |
 | Archer whiff repositioning | Ships OFF by default | F-2 dedicated look — F-1 closed with no archer read |
 | Necromancer fires from bad spots | Resolved: arrival-satisfied whiff gate + EnemyReposition + panic reflexes shipped (cd7473a..2260066) | Tuning continues via scene exports |
 
@@ -41,9 +41,9 @@ D-9 convention (Godot docs + Game Programming Patterns "Service Locator"): `Glob
 | R-45 | M | Const-derivation pass | Runtime-derive cell-size/roster/projectile constants; per-entity values become exports |
 | R-46 | S | Tileset nav-polygon cleanup | Delete the dead painted nav polygons from `custom_dungeon.tres` (runtime bakes instead); optional bake debug draw |
 | D-10 | — | Enemy brain split threshold | Single shared state tree until an enemy-count/perf threshold justifies splitting chase/attack off |
-| D-9a | M | `Global.player` migration | Boss states (cast/curse/melee/slide_into/slide_away/stars/beam), enemy states (chase/pounce/retreat/idle — QA-0 X-1), projectiles (magic_missile/curse_glyph) |
+| D-9a | M | `Global.player` migration | Boss states (cast/curse/melee/slide_into/slide_away/stars/beam), enemy states (chase/pounce/retreat/idle — QA-0 X-1) |
 | D-9b | S | `interactable.gd` layer check | `is_in_group("Player")` → collision-layer check |
-| D-9c | M | Vestigial tag strip | `"Enemies"` strip = 4 projectile scene tags + 5 boss-spawn `add_to_group` sites (no production reader); combatant-root tags stay (beam + probes consume — QA-0 X-2); exempt `enemy_attack.gd:148` volley tag (chase_probe arrow stages consume; redesign is QA-T's); `"health"` confirmed consumerless — strip; keep smoke stubs' `"Player"` |
+| D-9c | M | Vestigial tag strip | `"Enemies"` strip = 4 projectile scene tags + 5 boss-spawn `add_to_group` sites (no production reader); combatant-root tags stay (beam + probes consume — QA-0 X-2); exempt `enemy_attack.gd:148` volley tag (chase_probe arrow stages and the missile_probe spawn ledger consume it; redesign is QA-T's); `"health"` confirmed consumerless — strip; keep smoke stubs' `"Player"` |
 ## Content tracks — S- systems · E- enemies · W- descent slices · B- bosses
 Variants = new/modified attack + additional effects (S-2 when unparked) + shading — not config-only tints. Build order: S-1 → E-1 → S-4 → S-3 → S-5 → S-6 → S-7 (S-2 parked).
 | ID | Task | Notes |

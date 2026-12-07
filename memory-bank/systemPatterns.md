@@ -8,7 +8,6 @@
 Hub-and-subsystems: `Character.gd` delegates to child subsystem nodes and a state machine.
 - `PlayerMovement` — acceleration/friction movement; dash with cooldown timer
 - `PlayerCombat` — HP, attack/block execution, damage intake
-- `upgrade_weapon()` resyncs cached damage
 - `PlayerCombat` signals: `hp_changed`, `max_hp_changed`
 - `PlayerInventory` — coins/bombs/potions/keys + boolean `has_boss_key` (floor progression, at most one)
 - API: `add_coin`/`spend_coins`/`add_key`/`consume_key`/`add_potion`/`add_bomb`/`use_potion`/`use_bomb`/`give_boss_key`/`use_boss_key`
@@ -77,10 +76,9 @@ Hub-and-subsystems: `Character.gd` delegates to child subsystem nodes and a stat
 - `PlayerHurtbox` — mouse-angle check routes parry / reflect / stun / damage
 - block+facing a non-interruptible boss's body hitbox (melee/slide) routes her `stun()` → parry-stagger (freeze-frame + doubled damage)
 - beam recovery keeps the exposure-only window
-- aim API (`PlayerCombat`): `aim_direction()` — player→cursor vector; feeds the parry cone and reflect launches
-- `get_aim_target()` — EnemyHurtbox shape query centered on the cursor within `aim_snap_radius`; nearest surface wins (layer-first, no group scans; physics-step only)
+- aim API (`PlayerCombat`): `aim_direction()` — player→cursor vector; feeds the parry cone
+- reflect launches read the cursor from the shot itself (`reflect()`); the lock is the magic missile's cone-seek
 - facing direction = input-agnostic aim primitive
-- controller model decided: direction + soft lock — the `get_aim_target()` cursor-snap is the lock; no reticle
 
 ### HUD
 - signal-driven: `main_scene.gd` wires player subsystem signals to `heart_bar` and `item_hud`; no polling
@@ -126,9 +124,9 @@ Hub-and-subsystems: `Character.gd` delegates to child subsystem nodes and a stat
 | Non-interruptible bosses | `interruptible = false`: hits flash + damage only; a parried body hitbox staggers via the boss `stun()` override (`boss_stagger`: freeze-frame + exposure, doubled damage) |
 | Non-interruptible bosses | Attack surfaces are animation-track- or code-driven — interrupts and death must kill them (`disable_attack_surfaces()` + slide `exit()` cleanups); summon placement needs `is_summonable`-painted tiles, skips cleanly without |
 | Animation interrupts | Interrupt states freeze mid-action with `animation_player.pause()`; `stop()` is illegal inside area-signal flushes — `boss_stagger` pairs an `exit()` stop to reset position for repeat attacks |
-| Reflectable projectiles | One Area2D (`Hitbox`): `collision_layer` swaps at reflect (8→6) for victim-side damage pairing; `collision_mask` carries lifetime — Player + Environment pre, Enemies + Environment post |
-| Reflectable projectiles | Post-reflect the consume surface equals the damage surface: `area_entered` dies on enemy hurtboxes; player body contact consumes via a per-tick sweep after the physics flush — a same-frame parry keeps the shot |
-| Reflectable projectiles | Missiles launch `reflect_arc_deg` wide; re-lock `get_aim_target()` whenever targetless |
+| Reflectable projectiles | One Area2D (`Hitbox`): `collision_layer` swaps at reflect (8→6) for victim-side damage pairing; `collision_mask` carries lifetime — Player + Environment pre, Environment + EnemyHurtbox post (magic_missile + arcane_arrow) |
+| Reflectable projectiles | Post-reflect the consume surface equals the damage surface: `area_entered` dies on enemy hurtboxes; pre-reflect player body contact consumes via a per-tick sweep after the physics flush — a same-frame parry keeps the shot |
+| Reflectable projectiles | Reflected shots launch dead-straight along the parry aim; the missile re-locks through its forward cone-seek, the arrow flies the pinned heading |
 | Hybrid missile routing | Blind per-muzzle launch at the player — no sight gate on the flight line, dodges crash on purpose; a blocked center line hands steering to the baked mesh (`move_and_slide` root names crashes) |
 | Hybrid missile routing | Routing releases only through a width-aware 3-lane exit gate (3 px clearance + full hysteresis); a tangent-clear center ray with a clipping lane holds the route |
 | Muzzle spawn clearance | A volley muzzle must be point-clear (`spawn_point_clear` skips buried ones) and reachable from the shooter (`aim_line_clear` — the offsets outrun thin cover, so a point-clear muzzle can hang on the player's side of a wall); a fully sealed volley registers zero and the whiff gate repositions the body |
