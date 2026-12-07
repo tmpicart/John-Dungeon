@@ -50,16 +50,16 @@ Migration complete: frameworks R-01..R-33 landed; current lead and task order: `
 - 2026-11-01 | qa | QA-10 contact re-drive closed: expiry tick reads live space geometry with retry cadence; slime probe pins body drift (fixture); perspective dead zone → F-13.
 - 2026-11-01 | abort | F-13 contact approach reverted — dead zone is player-side (lifted body circle, round hurtbox) + palette drift; root cause → F-14.
 - 2026-12-06 | chore | AutoClaw QA bootstrap retired: make_cards.ps1, cards/, README.md deleted; gate usage folded into techContext; qa_gate.ps1 kept in place.
-- 2026-12-06 | qa | QA-3 projectiles & reflect closed: missile pass-resume countdown, arrow consume contract mirrored, glyph pure sensor, dead aim/damage APIs cut; missile/smoke/chase gates green.
-- 2026-12-06 | qa | QA-4 summon loop closed: summon telegraph state-timer, retreat null-player guard, probe nav-ready poll, dead track/offset/mask cut; gates green.
-- 2026-12-06 | qa | QA-5 doors & level scenes closed: door lock-flash tree-timer → bound timer, door-geometry/R-42 doc drift fixed; no behavior change; gates green.
-
-- 2026-12-06 | qa | QA-6 player subsystem closed: camera/death X-5 timer conversions, corpse-swing hitbox fix, gdlint 28 → 0 repo-wide clean; no behavior change; gates green.
-- 2026-12-06 | qa | QA-7 boss closed: parse fix revives the Sorceress script, corpse machine freeze, 12 X-5 timer conversions, slide twins merged; gates green.
-- 2026-12-07 | qa | QA-8 systems & UI closed: D-9b layer check, X-7 nav-bake guard, tutorial [Shift] fix, node renames, loot zero-value guard; no behavior change; gates green.
-- 2026-12-07 | qa | QA-9 pickups/interactables/NPCs/props closed: altar blocker [H] layer fix, chest X-5 timer twin, renames + uid pass; no behavior change; probes green.
-- 2026-12-07 | qa | QA-4 verify closed: probe nav-ready wait order, retreat handoff guard (one-frame handoff steering fix), summon docs, retreat doc rows, D-7 park; gates green.
-- 2026-12-07 | qa | QA-T test-suite consolidation closed: probes dedupe onto shared probe_harness.gd, volley-tag ledgers re-based, gdlint 16/16 clean, ten probes green; no behavior change.
+- 2026-12-06 | qa | QA-3 projectiles & reflect closed: missile pass-resume countdown, arrow consume contract mirrored, glyph pure sensor.
+- 2026-12-06 | qa | QA-4 summon loop closed: summon telegraph state-timer, retreat null-player guard, probe nav-ready poll, dead track/offset/mask cut.
+- 2026-12-06 | qa | QA-5 doors & level scenes closed: door lock-flash tree-timer → bound timer, door-geometry/R-42 doc drift fixed; no behavior change.
+- 2026-12-06 | qa | QA-6 player subsystem closed: camera/death X-5 timer conversions, corpse-swing hitbox fix, gdlint 28 → 0 repo-wide clean.
+- 2026-12-06 | qa | QA-7 boss closed: parse fix revives the Sorceress script, corpse machine freeze, 12 X-5 timer conversions, slide twins merged.
+- 2026-12-07 | qa | QA-8 systems & UI closed: D-9b layer check, X-7 nav-bake guard, tutorial [Shift] fix, node renames, loot zero-value guard.
+- 2026-12-07 | qa | QA-9 pickups/interactables/NPCs/props closed: altar blocker layer fix, chest X-5 timer twin, renames + uid pass; no behavior change.
+- 2026-12-07 | qa | QA-4 verify closed: probe nav-ready wait order, retreat handoff guard (one-frame steering fix), summon/retreat doc rows, D-7 park.
+- 2026-12-07 | qa | QA-T test-suite consolidation closed: probes dedupe onto shared probe_harness.gd, volley-tag ledgers re-based; no behavior change.
 - 2026-12-07 | qa | QA-X closed: projectile/flash/glow dedupe, probe ledgers re-based, conventions codified; audit log retired — program complete.
-- 2026-12-07 | fix | Final polish closes the audit: prop_glow resource repair, force-current rotation reset, slide damping rename (no behavior change), docs compression; qa_gate green 10/10.
+- 2026-12-07 | fix | Final polish closes the audit: prop_glow repair, force-current rotation reset, slide damping rename, docs compression.
 - 2026-12-07 | chore | QA gate retired: qa_gate.ps1 + John-Dungeon-qa folder deleted; techContext gate bullets removed; probes stay documented.
+- 2026-12-07 | fix | Weapon corpse-swing disable deferred out of the hurtbox flush; pickup ground mask decoupled from the nav carve; lint hygiene pass.

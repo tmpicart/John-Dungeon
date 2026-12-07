@@ -77,6 +77,8 @@ Unwalkable ≠ solid: carve nav without collision (water/pits) by adding the lay
 - 4.7.2 analyzer: a script override whose parameter count differs from its parent's is a Parse Error ("The function signature doesn't match the parent"); `--check-only --script` catches it (QA-7: the_sorceress.gd:79).
 - `AnimationPlayer.play()` with a new name on a paused player starts that animation at 0; `play()` applies no track values until the player is next processed.
 - A hard-native-typed var resolves ANY member at runtime, native or script — a `Node`-typed `global_position` passes `--check-only` (QA-9 scratch scripts).
+- A physics-signal flush (area/body entered callbacks) rejects Area2D shape toggles: setting `CollisionShape2D.disabled` aborts with "Can't change this state while flushing queries" and never applies — route them through `set_deferred`. Body layer/mask writes, `RayCast2D.enabled`, and value-only animation `stop()` are flush-safe.
+- `--check-only --script` cannot resolve autoload identifiers (`Global`, `InteractionManager`): every script in their dependency closure false-fails with "Identifier not found". Compile sweeps over that closure run inside a booted scene (a SceneTree `--script` with `--path .`) instead.
 
 ## Tests
 - `tests/interaction_smoke.tscn` — headless regression suite (66 assertions; exit 0 = pass): interaction framework, dialogue stage flow, shipped-resource canary, prompt anchoring + tracking. Run: `Godot --headless --path . res://tests/interaction_smoke.tscn`
