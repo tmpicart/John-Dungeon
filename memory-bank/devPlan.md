@@ -42,7 +42,7 @@ D-9 convention (Godot docs + Game Programming Patterns "Service Locator"): `Glob
 | R-46 | S | Tileset nav-polygon cleanup | Delete the dead painted nav polygons from `custom_dungeon.tres` (runtime bakes instead); optional bake debug draw |
 | D-10 | — | Enemy brain split threshold | Single shared state tree until an enemy-count/perf threshold justifies splitting chase/attack off |
 | D-9a | M | `Global.player` migration | Enemy states remaining: idle (QA-0 X-1) + pounce (its `enter()` reads the group); chase/retreat (QA-2/QA-4) and the boss states (QA-7) are migrated |
-| D-9c | M | Vestigial tag strip | `"Enemies"` strip = 4 projectile scene tags + the boss-spawn `add_to_group` sites were stripped at QA-7 (no production reader); combatant-root tags stay (beam + probes consume — QA-0 X-2); exempt `enemy_attack.gd:148` volley tag (chase_probe arrow stages and the missile_probe spawn ledger consume it; redesign is QA-T's); `"health"` confirmed consumerless — strip; keep smoke stubs' `"Player"` |
+| D-9c | M | Vestigial tag strip | `"Enemies"` strip = 4 projectile scene tags + the boss-spawn `add_to_group` sites were stripped at QA-7 (no production reader); combatant-root tags stay (beam + retreat_probe's stray-summon sweep consume — QA-0 X-2); the `enemy_attack.gd:148` volley tag is consumerless since QA-T re-based the probe ledgers on `current_scene` children diffs — strips with the rest; `"health"` confirmed consumerless — strip; keep smoke stubs' `"Player"` |
 ## Content tracks — S- systems · E- enemies · W- descent slices · B- bosses
 Variants = new/modified attack + additional effects (S-2 when unparked) + shading — not config-only tints. Build order: S-1 → E-1 → S-4 → S-3 → S-5 → S-6 → S-7 (S-2 parked).
 | ID | Task | Notes |
