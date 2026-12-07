@@ -19,8 +19,8 @@ var _open := false
 @onready var animation: AnimationPlayer = $AnimationPlayer
 @onready var static_collision: CollisionShape2D = $StaticBody2D/CollisionShape2D
 @onready var open_sfx: AudioStreamPlayer2D = get_node_or_null("AudioStreamPlayer2D")
-## Reroutes pathfinding through the opened doorway without a rebake; only
-## the openable door scenes ship one.
+## Reroutes pathfinding through the opened doorway without a rebake; every
+## shipped door scene carries one, and the guard tolerates a linkless door.
 @onready var passage_link: NavigationLink2D = get_node_or_null("PassageLink")
 
 
@@ -64,7 +64,10 @@ func _show_warning() -> void:
 	var prompt := interaction_area.prompt
 	interaction_area.prompt = LOCKED_PROMPT
 	InteractionManager.refresh_prompt()
-	await get_tree().create_timer(MESSAGE_TIME).timeout
+	get_tree().create_timer(MESSAGE_TIME).timeout.connect(_restore_prompt.bind(prompt))
+
+
+func _restore_prompt(prompt: String) -> void:
 	# A second failed attempt inside the window already re-flashed; only clear
 	# while the message is still showing.
 	if interaction_area.prompt == LOCKED_PROMPT:
