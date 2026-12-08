@@ -10,6 +10,10 @@
    - Exception: convention changes in `systemPatterns.md` / `techContext.md` that are inseparable from the code introducing them ride in that code commit.
 5. Never push to the remote unless explicitly instructed.
 
+## Branch lifecycle
+- Working branches are deleted once merged into master: `git branch -d <branch>` (refuses unmerged branches — the safety gate), then `git push origin --delete <branch>`.
+- master is the sole long-lived branch; merged work stays reachable through master's history, so deletion removes only the pointer.
+
 ## Message format
 - `type(scope): imperative subject` — ≤50 characters, no trailing period.
 - Blank line, then a structured body: short context paragraph + bulleted changes.
