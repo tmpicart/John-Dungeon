@@ -64,3 +64,4 @@ Migration complete: frameworks R-01..R-33 landed; current lead and task order: `
 - 2026-12-07 | chore | QA gate retired: qa_gate.ps1 + John-Dungeon-qa folder deleted; techContext gate bullets removed; probes stay documented.
 - 2026-12-07 | fix | Weapon corpse-swing disable deferred out of the hurtbox flush; pickup ground mask decoupled from the nav carve; lint hygiene pass.
 - 2026-12-07 | fix | Bounds cache keyed per scanned window; shared-sheet grid variants and region slices cannot collide; region sprites scan the region origin.
+- 2026-12-07 | chore | qa-autonomy published to origin and fast-forwarded into master; audit program's 42 commits now form master's linear history.
